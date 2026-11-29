@@ -110,7 +110,7 @@ jobs:
 
       # One source of truth for the in-app updater: the APK's release name,
       # SHA256SUMS and update.json all come from tooling/release_assets.py, so
-      # `dsh-go-root-<version>-arm64.apk` here is the name the app looks for.
+      # `dsh-go-<version>-arm64.apk` here is the name the app looks for.
       - name: Release assets (APK, SHA256SUMS, update.json)
         run: |
           set -euo pipefail
