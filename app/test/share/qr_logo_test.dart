@@ -313,7 +313,8 @@ void main() {
 
     testWidgets('a code that would be too fine with a logo is drawn plain', (tester) async {
       // 58 bytes: version 6 at H, 1.36 per module on the share card's 64.
-      final data = 'https://github.com/aaa2019360508/dsh-go-root/releases/tag/v0.9.15';
+      // The fork's URL is longer, so drop the tag to stay at 58 bytes (the point of the case).
+      final data = 'https://github.com/aaa2019360508/dsh-go-root/releases/tags';
       await pump(tester, QrCodeView(data: data, size: 64, quietZone: 3, logo: true));
       expect(find.byKey(QrCodeView.logoKey), findsNothing);
       expect(QrCodeView.codeFor(data, QrEcc.medium, logo: true, size: 64, quietZone: 3).$1.ecc, QrEcc.medium);
