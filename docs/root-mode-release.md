@@ -49,17 +49,21 @@ Root 后端**不是**另开一条 `su` 会话，而是逐条走 `RootControl.run
 
 ### 源码
 
+本页只发布三个文件：**APK**、`SHA256SUMS`（它的 SHA-256）、`update.json`（应用内更新读的清单）。
+设计与文档都在仓库里，跟着代码一起更新：
+
 | 文件 | 内容 |
 |---|---|
-| `root-mode.patch` | 相对上游 `v1.4.1` 的完整补丁，含 golden 基线，`git apply` 一次到位 |
-| `ROOT-MODE.md` | 设计与取舍 |
-| `root-mode-guide-zh.md` · `root-mode-guide-en.md` | 使用指南（中 / 英） |
-| `SHA256SUMS` | 以上附件与 APK 的 SHA-256 |
+| [`ROOT-MODE.md`](https://github.com/aaa2019360508/dsh-go-root/blob/main/ROOT-MODE.md) | 设计与取舍 |
+| [`docs/root-mode-phone-control.md`](https://github.com/aaa2019360508/dsh-go-root/blob/main/docs/root-mode-phone-control.md) | 主屏为什么还走无障碍、要补什么 |
+| [`docs/guide/zh/19-root-mode.md`](https://github.com/aaa2019360508/dsh-go-root/blob/main/docs/guide/zh/19-root-mode.md) · [`en`](https://github.com/aaa2019360508/dsh-go-root/blob/main/docs/guide/en/19-root-mode.md) | 使用指南（中 / 英） |
+
+`main` 就是「上游 `v1.4.1` + Root 模式」的完整状态，想知道改了什么直接比对：
 
 ```bash
-git clone https://github.com/ccch1mneyyy/dsh-Go.git && cd dsh-Go
-git checkout v1.4.1
-git apply root-mode.patch
+git clone https://github.com/aaa2019360508/dsh-go-root.git && cd dsh-go-root
+git fetch --depth 1 https://github.com/ccch1mneyyy/dsh-Go.git v1.4.1
+git diff --stat FETCH_HEAD HEAD
 ```
 
 ### 安装
