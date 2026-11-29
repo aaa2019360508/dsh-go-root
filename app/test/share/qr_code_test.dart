@@ -54,7 +54,8 @@ void main() {
 
   test('picks the lowest-penalty mask and keeps the finder patterns', () {
     final code = QrCode.encode('https://github.com/aaa2019360508/dsh-go-root');
-    expect(code.version, 3);
+    // The fork's URL is 5 bytes longer than upstream's, so this is version 4 (33×33).
+    expect(code.version, 4);
     expect(code.ecc, QrEcc.medium);
     // Finder corners: dark outer ring, light separator.
     for (final (x, y) in [(0, 0), (code.size - 1, 0), (0, code.size - 1)]) {
