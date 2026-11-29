@@ -24,7 +24,8 @@ library;
 /// prompt and the credits.
 const updateRepo = 'aaa2019360508/dsh-go-root';
 
-/// The project this build is a patch of (community.json, star prompt, credits).
+/// The project this build is a patch of: the community feed lives in its `main`
+/// branch, and the credits name it. Stars and downloads go to [updateRepo].
 const upstreamRepo = 'ccch1mneyyy/dsh-go';
 
 /// `releases/latest` of the REST API: tag, notes, assets with sizes and
