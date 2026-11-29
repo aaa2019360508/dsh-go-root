@@ -1,40 +1,47 @@
-## DSH Go · Root 模式 1.4.0
+## DSH Go · Root 模式 1.4.1
 
-跟上游 **v1.4.0** 同步，并给 Root 模式加了第二档和第二道门：**完全权限**（把 root 直接交给 Agent，不再逐条确认）和**支付保护**（支付类应用一律拒绝，无法关闭）。
+跟上游 **v1.4.1** 同步（45 个提交），并把 Root 从「只给引擎一个 su」推进到**手机操控链路里的一等后端**：开了 Root 模式，Android Shell 不再需要 Shizuku，无障碍也不用你手动去系统设置点。
 
-### 同步上游 1.4.0
+### 同步上游 1.4.1
 
-- 伙伴小屋完整模式、手机操控悬浮岛与手机技能、OpenAI 官方渠道、酒馆 1.19 预设、iOS 实时活动等上游新功能全部包含。
-- Root 模式的补丁已重做到 `v1.4.0` 上，不再基于 1.3.0 的 `5a3e95d`。
+- 解码速度并入 token 统计、子代理按谱系计数、插件市场首次使用风险声明、文本选区跨屏拖选、DSH Bot over tunnel、OHOS 真机图像打包与生命周期修复、更新检查在恢复前台时重查等。
+- Root 模式补丁已重做到 `v1.4.1`，`DshFlutterEngine` 里 `RootPlugin` 与上游新增的 `RemoteBackgroundService` 通道共存。
 
-### 新增：完全权限模式
+### 检查更新：指向本仓库
 
-访问范围从两档变三档：
+之前这一版检查更新读的仍是上游 `ccch1mneyyy/dsh-go` 的 Release，而且上游的下载桶 `dl.dshtui.com/update.json` 排在第一位——那会把 Root 版换成官方版（签名不同，装了也起不来）。现在：
 
-| 档位 | 行为 |
-|---|---|
-| 只读 | 非只读命令在调用 `su` 之前就被拒（`read_only_scope`），文件通道的写也一样 |
-| 读写 | 全部放行，危险命令按「确认方式」弹窗 |
-| **完全权限** | **不再询问，命令直接执行**；确认方式那一项不再起作用，命令照旧逐条进记录 |
+- 更新来源只有本仓库 `aaa2019360508/dsh-go-root` 的 Release，加上 GitHub 加速镜像；上游下载桶不再参与。
+- 每次发版会同时产出 `update.json`、`SHA256SUMS` 和 APK，版本号形如 `1.4.1-root.1`（同一上游版本可以有 `-root.2`、`-root.3`，排序正确）。
+- 社区页、点星提示仍指向上游，署名不变。
 
-打开完全权限要过一次单独的确认弹窗——它撤销的是之后每条命令的最后一道人工检查。适合一次性任务、测试机、或提示词里已经把要做的事写死的场景。
+> 装过 1.4.0 及更早版本的手机，因为旧包的检查更新指向上游，需要手动装这一次；之后的版本能在应用内直接更新。
 
-### 新增：支付保护（硬性）
+### Root 现在是 Android Shell 的后端
 
-`PaymentGuard`：一份内置名单，**不受访问范围影响，没有开关**。
+之前 `android_shell` 只认 Shizuku（uid 0/2000）和自连 ADB（uid 2000），root 直接被 uid 校验拒掉——这就是「root 比 Shizuku 还小」的直接原因。现在多一个 **Root** 后端：
 
-- **点名支付应用就拒**：`pm clear com.tencent.mm`、`am start -n com.eg.android.AlipayGphone/...` → `payment_guard:<包名>`。
-- **数据目录就拒**：`/data/data/<包>`、`/data/user/0/<包>`、`/data/user_de/0/<包>`、`/data/app/<包>-*`、`/sdcard/Android/data/<包>`；`dsh-root read/write/list/stat` 共用这道门。
-- **整棵读取就拒**：`cp -r /data/data …`、`tar … /data/data`、`grep -r … /data/data`、`cat /data/data/*/x`、`find /data/data -exec cat` → `payment_guard_bulk`。通配符会把支付应用一起带走，所以按「可能读到」处理；只看元数据的 `ls`、`du`、`stat`、`find -maxdepth 1` 不受影响。
+| 后端 | 身份 | 需要什么 |
+|---|---|---|
+| Shizuku | uid 0 或 2000 | 装 Shizuku/Sui 并授权 |
+| 自连 ADB | uid 2000 | 无线调试配对 |
+| **Root** | **uid 0** | **Root 模式已开启并测试过 su** |
 
-覆盖支付宝、微信、QQ、云闪付、数字人民币、京东金融、度小满、PayPal、Google 钱包、Samsung Pay、小米/华为钱包，以及工行、建行、中行、农行、交行、邮储、招行、中信、民生、兴业、平安、光大、广发、华夏、浦发等银行客户端（含 `com.icbc.` 一类前缀，覆盖信用卡与企业版）。
+Root 后端**不是**另开一条 `su` 会话，而是逐条走 `RootControl.runCommand`：访问范围（只读/读写/完全权限）、确认方式、**支付保护**、命令记录全部照旧生效。也就是说这条通道永远做不了比引擎里的 `su` shim 更多的事，不会绕过你设的闸门。
 
-**它是闸门，不是沙箱**：挡的是模型递过来的命令，不是内核里的访问控制。真正的硬隔离要靠 SELinux 域，那是另一个量级的工程。
+设置路径：手机操控 › Android Shell › 连接方式 › Root。
 
-### 沿用 root.2 的修复
+### Root 可以直接授予「自动恢复无障碍」
 
-- 只读范围漏了文件通道：`dsh-root write` 现在和 `exec` 走同一道门，只读时回 `read_only_scope`，不调 `su`。
-- `dsh-root read` 的 `maxBytes` 夹在 4 MB 以内。
+`WRITE_SECURE_SETTINGS` 以前只能靠 Shizuku 或 ADB 授予，现在 Root 模式开着就能直接 `pm grant`（同样受访问范围限制：只读档会拒）。授予之后，`A11yKeeper` 会自己把「DSH 手机操控」的无障碍服务写回开启状态——不用再手动进系统设置。
+
+于是「开了 root 还得手动开无障碍」这条断点被接上了：**Root 模式 → 一键授权 → 无障碍自动恢复**。
+
+### 已知限制
+
+- **主屏仍然走无障碍**：`screen` / `tap` / `type` / `scroll` 这些读屏和点击工具仍依赖无障碍服务，root 目前只接管了「系统命令」和「授予权限」两段。为什么这样、以及把主屏也交给 root 的方案与风险，写在 [`docs/root-mode-phone-control.md`](root-mode-phone-control.md)。
+- **不打扰模式（后台屏）的 root 通道**仍是上游那套（`su` + `app_process` + 虚拟屏），和本页的 Root 模式是两个开关，互不影响。
+- **debug 签名**：装过官方版要先卸载，数据不自动迁移。
 
 ### 怎么实现
 
@@ -44,24 +51,25 @@
 
 | 文件 | 内容 |
 |---|---|
-| `root-mode.patch` | 相对上游 `v1.4.0` 的完整补丁，含 golden 基线，`git apply` 一次到位 |
+| `root-mode.patch` | 相对上游 `v1.4.1` 的完整补丁，含 golden 基线，`git apply` 一次到位 |
 | `ROOT-MODE.md` | 设计与取舍 |
 | `root-mode-guide-zh.md` · `root-mode-guide-en.md` | 使用指南（中 / 英） |
 | `SHA256SUMS` | 以上附件与 APK 的 SHA-256 |
 
 ```bash
 git clone https://github.com/ccch1mneyyy/dsh-Go.git && cd dsh-Go
-git checkout v1.4.0
+git checkout v1.4.1
 git apply root-mode.patch
 ```
 
 ### 安装
 
 1. 手机已 root（KernelSU / Magisk / APatch），并在管理器里给 DSH Go 授权。
-2. 下载本页 `dsh-go-root-*-arm64.apk`（Android 8+，arm64）。本包用 debug 签名：装过官方版的手机要先卸载官方版，数据不会自动迁移。
+2. 下载本页 `dsh-go-1.4.1-root.1-arm64.apk`（Android 8+，arm64）。本包用 debug 签名：装过官方版的手机要先卸载官方版，数据不会自动迁移。
 3. 首次启动按原版流程装好本机运行环境（约 1 GB）。
 4. 设置 → 能力 → Root 模式 → 读提示 → 开启 → 「检测 root」→ 管理器弹窗选「允许（永久）」。
 5. 在 App 终端里 `sudo id`，看到 `uid=0(root)` 即成功。
+6. 想让 Agent 直接跑 Android 系统命令：手机操控 → Android Shell → 连接方式选 **Root** → 连接。
 
 ### 风险
 
@@ -69,4 +77,4 @@ git apply root-mode.patch
 
 ### 与上游
 
-本仓库：[aaa2019360508/dsh-go-root](https://github.com/aaa2019360508/dsh-go-root)，基于 [ccch1mneyyy/dsh-Go](https://github.com/ccch1mneyyy/dsh-Go) **v1.4.0** 的社区补丁，代码 AGPL-3.0；`sdk/`、`examples/` 为 MIT。名称、标识与 Deepy / 鲸娘形象不在开源授权范围内。本项目不是官方版本，也不代表 DeepSeek。
+本仓库：[aaa2019360508/dsh-go-root](https://github.com/aaa2019360508/dsh-go-root)，基于 [ccch1mneyyy/dsh-Go](https://github.com/ccch1mneyyy/dsh-Go) **v1.4.1** 的社区补丁，代码 AGPL-3.0；`sdk/`、`examples/` 为 MIT。名称、标识与 Deepy / 鲸娘形象不在开源授权范围内。本项目不是官方版本，也不代表 DeepSeek。

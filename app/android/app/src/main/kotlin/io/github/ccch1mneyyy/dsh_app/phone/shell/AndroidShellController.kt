@@ -3,6 +3,7 @@ package io.github.ccch1mneyyy.dsh_app.phone.shell
 import android.content.Context
 import io.github.ccch1mneyyy.dsh_app.phone.Decision
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneAndroidShell
+import io.github.ccch1mneyyy.dsh_app.root.RootControl
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
@@ -12,7 +13,8 @@ class AndroidShellController(context: Context, private val onChanged: () -> Unit
     private val preferences = this.context.getSharedPreferences("android-shell-v1", Context.MODE_PRIVATE)
     private val guard = Any()
     private var enabled = preferences.getBoolean("enabled", false)
-    private var backend = preferences.getString("backend", "shizuku").takeIf { it == "adb" || it == "shizuku" } ?: "shizuku"
+    private var backend = preferences.getString("backend", "shizuku")
+        .takeIf { it == "adb" || it == "shizuku" || it == "root" } ?: "shizuku"
     private var generation = 0L
     private var setupBusy = false
     private var active: Lease? = null
@@ -31,11 +33,17 @@ class AndroidShellController(context: Context, private val onChanged: () -> Unit
         val config = synchronized(guard) { enabled to backend }
         val shizukuStatus = shizuku.status()
         val adbStatus = adb.status()
+        val rootState = rootStatus()
         val link = readyLink?.takeIf { it.backend == config.second && it.alive() &&
             (config.second != "shizuku" || shizukuStatus["granted"] == true) }
+        // Root runs each command through RootControl, so there is no link to hold: ready means
+        // Root mode is on and `su` answered.
+        val rootReady = config.second == "root" && rootState["available"] == true
         val reason = when {
             !config.first -> "disabled"
             link != null -> null
+            rootReady -> null
+            config.second == "root" -> "rootUnavailable"
             config.second == "shizuku" && shizukuStatus["installed"] != true -> "shizukuMissing"
             config.second == "shizuku" && shizukuStatus["running"] != true -> "shizukuStopped"
             config.second == "shizuku" && shizukuStatus["granted"] != true -> "permissionRequired"
@@ -44,8 +52,9 @@ class AndroidShellController(context: Context, private val onChanged: () -> Unit
         }
         return mapOf(
             "v" to 1, "enabled" to config.first, "backend" to config.second,
-            "ready" to (config.first && link != null), "uid" to link?.uid,
-            "reasonCode" to reason, "shizuku" to shizukuStatus, "adb" to adbStatus,
+            "ready" to (config.first && (rootReady || link != null)),
+            "uid" to (if (rootReady) 0 else link?.uid),
+            "reasonCode" to reason, "shizuku" to shizukuStatus, "adb" to adbStatus, "root" to rootState,
             "limits" to mapOf("defaultTimeoutMs" to ShellProtocol.DEFAULT_TIMEOUT_MS,
                 "maxTimeoutMs" to ShellProtocol.MAX_TIMEOUT_MS, "maxOutputBytes" to ShellProtocol.MAX_OUTPUT_BYTES,
                 "maxCommandBytes" to ShellProtocol.MAX_COMMAND_BYTES),
@@ -53,7 +62,9 @@ class AndroidShellController(context: Context, private val onChanged: () -> Unit
     }
 
     fun configure(enabled: Boolean, backend: String): Map<String, Any?> {
-        if (backend != "shizuku" && backend != "adb") return mapOf("ok" to false, "errorCode" to "invalidArguments")
+        if (backend != "shizuku" && backend != "adb" && backend != "root") {
+            return mapOf("ok" to false, "errorCode" to "invalidArguments")
+        }
         val changed = synchronized(guard) {
             if (this.enabled == enabled && this.backend == backend) false else {
                 this.enabled = enabled; this.backend = backend; ++generation
@@ -87,6 +98,16 @@ class AndroidShellController(context: Context, private val onChanged: () -> Unit
             setupBusy = true; generation to backend
         }
         val wanted = { synchronized(guard) { enabled && generation == selection.first && backend == selection.second } }
+        if (selection.second == "root") {
+            return try {
+                if (!wanted()) return mapOf("ok" to false, "errorCode" to "cancelled")
+                // One explicit probe: the manager may show its own dialog here, never on a task path.
+                val probed = RootControl.get(context).refresh()
+                if (!wanted()) return mapOf("ok" to false, "errorCode" to "cancelled")
+                if (probed["available"] != true) mapOf("ok" to false, "errorCode" to "rootUnavailable")
+                else status() + mapOf("ok" to true, "errorCode" to null)
+            } finally { synchronized(guard) { setupBusy = false }; onChanged() }
+        }
         return try {
             val connection = connection(selection.second, port, wanted)
             val link = connection.link ?: return mapOf("ok" to false, "errorCode" to connection.errorCode)
@@ -116,6 +137,7 @@ class AndroidShellController(context: Context, private val onChanged: () -> Unit
         var restoreInterrupt = false
         try {
             if (!wanted()) return result(lease, ShellProtocol.failure("cancelled"))
+            if (lease.backend == "root") return result(lease, runAsRoot(command, timeoutMs, ::wanted, confirm), uid = 0)
             val connection = connection(lease.backend, null, ::wanted)
             val link = connection.link ?: return result(lease, ShellProtocol.failure(connection.errorCode ?: "connectFailed"))
             lease.link = link
@@ -163,11 +185,53 @@ class AndroidShellController(context: Context, private val onChanged: () -> Unit
         }
     }
 
-    private fun result(lease: Lease, values: Map<String, Any?>): Map<String, Any?> =
-        values + mapOf("backend" to lease.backend, "uid" to lease.link?.uid?.takeIf { it >= 0 })
+    private fun result(lease: Lease, values: Map<String, Any?>, uid: Int? = null): Map<String, Any?> =
+        values + mapOf("backend" to lease.backend, "uid" to (uid ?: lease.link?.uid?.takeIf { it >= 0 }))
+
+    /**
+     * One root command, through [RootControl]: the Root mode policy (scope, approval), the payment
+     * guard and the audit log all apply, so this channel can never do more than the engine's own
+     * `su` shim. One command, one `su` process; the timeout destroys it.
+     */
+    private fun runAsRoot(
+        command: String,
+        timeoutMs: Long,
+        wanted: () -> Boolean,
+        confirm: (backend: String, uid: Int) -> Decision,
+    ): Map<String, Any?> {
+        val control = RootControl.get(context)
+        if (!RootControl.enabled(context)) return ShellProtocol.failure("rootUnavailable")
+        if (!wanted()) return ShellProtocol.failure("cancelled")
+        PhoneAndroidShell.confirmationError(confirm("root", 0))?.let { return ShellProtocol.failure(it) }
+        if (!wanted()) return ShellProtocol.failure("cancelled")
+        val ran = control.runCommand(command, timeoutMs)
+        val error = ran["error"] as? String
+        val exit = ran["exit"] as? Int ?: -1
+        return mapOf(
+            "ok" to (error == null), "started" to true,
+            "stdout" to (ran["output"] as? String).orEmpty(), "stderr" to "",
+            "exitCode" to exit, "timedOut" to (error == "timeout"),
+            "cancelled" to (error == "cancelled"),
+            "truncated" to (ran["truncated"] == true),
+            "errorCode" to error,
+        )
+    }
+
+    /** Root mode's own state; never probes `su` (only [connect] and the Root mode page do). */
+    private fun rootStatus(): Map<String, Any?> = runCatching {
+        val status = RootControl.get(context).status()
+        mapOf(
+            "enabled" to (status["enabled"] == true),
+            "available" to (status["available"] == true),
+            "manager" to status["manager"],
+            "version" to status["version"],
+        )
+    }.getOrDefault(mapOf("enabled" to false, "available" to false))
 
     private fun connection(backend: String, port: Int?, wanted: () -> Boolean): ShellConnection =
-        if (backend == "adb") adb.connect(port, wanted) else shizuku.connect(wanted)
+        if (backend == "adb") adb.connect(port, wanted)
+        else if (backend == "root") ShellConnection(errorCode = "rootUnavailable")
+        else shizuku.connect(wanted)
 
     fun cancel(ownerId: Long) {
         val lease = synchronized(guard) {

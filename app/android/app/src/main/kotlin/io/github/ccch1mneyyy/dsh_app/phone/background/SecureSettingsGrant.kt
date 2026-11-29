@@ -30,8 +30,10 @@ object SecureSettingsGrant {
     /** Neither is set up (不打扰模式's page sets up both). */
     const val SETUP = "setup"
 
-    fun path(granted: Boolean, shizuku: ShizukuStatus, adb: AdbStatus): String = when {
+    fun path(granted: Boolean, shizuku: ShizukuStatus, adb: AdbStatus, root: Boolean = false): String = when {
         granted -> GRANTED
+        // Root is the phone's own root: no Shizuku install, no pairing, no second app.
+        root -> ROOT
         shizuku.running && shizuku.granted -> SHIZUKU
         adb.paired && adb.wirelessDebugging != false -> ADB
         shizuku.running -> SHIZUKU_PERMISSION

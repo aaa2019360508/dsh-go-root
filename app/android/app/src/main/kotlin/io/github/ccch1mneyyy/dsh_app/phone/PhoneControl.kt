@@ -28,6 +28,7 @@ import io.github.ccch1mneyyy.dsh_app.phone.a11y.PhoneA11yService
 import io.github.ccch1mneyyy.dsh_app.phone.background.BackgroundControl
 import io.github.ccch1mneyyy.dsh_app.phone.background.BackgroundPreview
 import io.github.ccch1mneyyy.dsh_app.phone.background.SecureSettingsGrant
+import io.github.ccch1mneyyy.dsh_app.root.RootControl
 import io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillReplayApps
 import io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillReplaySelections
 import io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillOutcomes
@@ -975,7 +976,7 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         val granted = A11yKeeper.granted(app)
         return linkedMapOf(
             "granted" to granted,
-            "path" to runCatching { background.grantPath(granted) }.getOrDefault(SecureSettingsGrant.SETUP),
+            "path" to runCatching { grantPath(granted) }.getOrDefault(SecureSettingsGrant.SETUP),
             "command" to SecureSettingsGrant.command(app.packageName),
         )
     }
@@ -985,11 +986,34 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
      * self-ADB. Shizuku without its own permission asks for that first (`pending`) and grants once
      * the person allows. Blocks; the plugin thread.
      */
+    /**
+     * Root mode on and `su` already answered: it can grant the permission itself, so the tap needs
+     * neither Shizuku nor a paired ADB. Read-only scope refuses it like any other write.
+     */
+    private fun rootGrantReady(): Boolean = runCatching {
+        RootControl.enabled(app) && RootControl.get(app).status()["available"] == true
+    }.getOrDefault(false)
+
+    /** [background.grantPath], with Root mode taking precedence when it is on. */
+    private fun grantPath(granted: Boolean): String =
+        if (!granted && rootGrantReady()) SecureSettingsGrant.ROOT else background.grantPath(granted)
+
     fun grantSecureSettings(mayStart: () -> Boolean): Map<String, Any?> {
         if (!mayStart()) return mapOf("ok" to false,
             "reason" to AppStrings.get(app, R.string.background_selection_cancelled))
-        return when (val path = background.grantPath(A11yKeeper.granted(app))) {
+        return when (val path = grantPath(A11yKeeper.granted(app))) {
             SecureSettingsGrant.GRANTED -> mapOf("ok" to true)
+            SecureSettingsGrant.ROOT -> {
+                // One `su` command; the Root mode policy, payment guard and audit log apply.
+                RootControl.get(app).runCommand(
+                    "pm grant ${app.packageName} ${SecureSettingsGrant.PERMISSION}",
+                )
+                val ok = A11yKeeper.granted(app)
+                if (ok) ticker.execute(::keep)
+                emitStatus()
+                mapOf("ok" to ok,
+                    "reason" to if (ok) null else AppStrings.get(app, R.string.a11y_keeper_grant_failed))
+            }
             SecureSettingsGrant.SHIZUKU, SecureSettingsGrant.ADB -> {
                 val attempt = background.grantSecureSettings(path, mayStart)
                 val ok = A11yKeeper.granted(app)

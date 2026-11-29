@@ -1831,6 +1831,12 @@ class L10nZh extends L10n {
   String get androidShellErrorUnknown => '未能确认操作结果。先核实结果；已派发的命令不要自动重试。';
 
   @override
+  String get androidShellRoot => 'Root';
+
+  @override
+  String get androidShellErrorRootUnavailable => 'Root 模式未开启或未授权：先到「设置 › 能力 › Root 模式」打开并测试一次 su。';
+
+  @override
   String get androidBackgroundProtectionTitle => '增强保活';
 
   @override

@@ -1,8 +1,8 @@
 import subprocess, sys, json
 cases = [
   ('hello', 'L'),
-  ('https://github.com/ccch1mneyyy/dsh-go', 'M'),
-  ('https://github.com/ccch1mneyyy/dsh-go', 'H'),
+  ('https://github.com/aaa2019360508/dsh-go-root', 'M'),
+  ('https://github.com/aaa2019360508/dsh-go-root', 'H'),
   ('https://qm.qq.com/q/dshgo?from=app', 'Q'),
   ('把 DSH 装进口袋：dsh-go 社区交流群', 'M'),
   ('https://www.npmjs.com/package/@deepseek-ai/dsh-plugin-example-with-a-longer-name?activeTab=readme', 'M'),

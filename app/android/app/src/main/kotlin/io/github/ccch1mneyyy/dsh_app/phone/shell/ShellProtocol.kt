@@ -26,6 +26,8 @@ object ShellProtocol {
 
     fun validUid(backend: String, uid: Int): Boolean = when (backend) {
         "adb" -> uid == 2000
+        // Root mode is the phone's real root: uid 0 only, never a shell-uid stand-in.
+        "root" -> uid == 0
         "shizuku" -> uid == 2000 || uid == 0
         else -> false
     }

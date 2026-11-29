@@ -3476,6 +3476,18 @@ abstract class L10n {
   /// **'未能确认操作结果。先核实结果；已派发的命令不要自动重试。'**
   String get androidShellErrorUnknown;
 
+  /// No description provided for @androidShellRoot.
+  ///
+  /// In zh, this message translates to:
+  /// **'Root'**
+  String get androidShellRoot;
+
+  /// No description provided for @androidShellErrorRootUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'Root 模式未开启或未授权：先到「设置 › 能力 › Root 模式」打开并测试一次 su。'**
+  String get androidShellErrorRootUnavailable;
+
   /// No description provided for @androidBackgroundProtectionTitle.
   ///
   /// In zh, this message translates to:

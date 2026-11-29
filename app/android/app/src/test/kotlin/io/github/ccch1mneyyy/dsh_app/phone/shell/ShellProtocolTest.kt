@@ -43,7 +43,10 @@ class ShellProtocolTest {
         assertTrue(ShellProtocol.validUid("shizuku", 2000))
         assertTrue(ShellProtocol.validUid("shizuku", 0))
         assertFalse(ShellProtocol.validUid("shizuku", 10_000))
-        assertFalse(ShellProtocol.validUid("root", 0))
+        // Root mode is the phone's real root: uid 0, and nothing else.
+        assertTrue(ShellProtocol.validUid("root", 0))
+        assertFalse(ShellProtocol.validUid("root", 2000))
+        assertFalse(ShellProtocol.validUid("root", 10_000))
     }
 
     @Test fun failureHasConsistentSafeResultShape() {

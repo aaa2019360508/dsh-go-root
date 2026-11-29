@@ -101,6 +101,21 @@ PRoot 的 `-b /data` 也一样不行——proot 是用户态翻译，宿主上�
 得给 root 进程单独一个 SELinux 域并写 neverallow，那是另一个量级的工程。这里的目标是「正常使用
 路径上碰不到」，不是「理论上不可能」。
 
+## 和手机操控的关系（1.4.1 起）
+
+Root 不再只是「给引擎一个 `su`」，它也是手机操控链路里的一等后端：
+
+| 位置 | 以前 | 现在 |
+|---|---|---|
+| Android Shell 的连接方式 | 只认 Shizuku / 自连 ADB，root 被 uid 校验拒掉 | 多一个 **Root**（`uid=0`），逐条走 `RootControl.runCommand`，访问范围 / 确认方式 / 支付保护 / 记录照旧 |
+| 授予 `WRITE_SECURE_SETTINGS`（自动恢复无障碍） | 只能靠 Shizuku 或 ADB | Root 模式开着就能 `pm grant`，之后 `A11yKeeper` 自己把无障碍写回开启 |
+
+所以纯 root 设备（不装 Shizuku）也能：**Root 模式 → 一键授权 → 无障碍自动恢复 → 手机操控可用**。
+
+**主屏的读屏与点击仍然走无障碍**：`screen` / `tap` / `type` / `scroll` 没有 root 后端。为什么、
+以及把它补上要付什么代价（`uiautomator dump` 的延迟、`input text` 不能输中文、安全闸门要重写），
+写在 [`docs/root-mode-phone-control.md`](docs/root-mode-phone-control.md)。
+
 ## 装与用
 
 1. 手机已 root（KernelSU / Magisk / APatch 任一），并在管理器里给 DSH Go 授权。
@@ -132,9 +147,12 @@ dsh-root list /data/data | head
 
 ## 和 Operit 的关系
 
-思路参考 [Operit](https://github.com/AAswordman/Operit)：它把 root 终端直接交给 AI。这里保留了同样的
-「一条命令一个 `su`」的模型，但加了四件 Operit 没有的东西——**访客侧 shim（Agent 无需学新工具，`sudo` 就行）**、
-**三档访问范围**、**破坏性命令确认**、**不可关闭的支付保护**，并且完全复用 DSH Go 自己的启动、日志与安全模式。
+思路参考 [Operit](https://github.com/AAswordman/Operit)：它把 root 终端直接交给 AI，并把权限做成
+`ROOT > DEBUGGER(Shizuku) > ACCESSIBILITY > STANDARD` 的分级链，同一套工具在每一级都有实现。
+这里保留了「一条命令一个 `su`」的模型，但加了四件 Operit 没有的东西——**访客侧 shim（Agent 无需学新工具，
+`sudo` 就行）**、**三档访问范围**、**破坏性命令确认**、**不可关闭的支付保护**，并且完全复用 DSH Go 自己的
+启动、日志与安全模式。1.4.1 起，「分级链」这一半也补了前两段：Android Shell 的 root 后端与 root 授予
+安全设置（见上一节）；主屏的 root 后端仍是待办。
 
 ## 许可
 

@@ -17,7 +17,15 @@
 library;
 
 /// GitHub repository the releases live in.
-const updateRepo = 'ccch1mneyyy/dsh-go';
+///
+/// This is the fork's own repository: its releases are the ones this build
+/// installs (Root mode ships from here, and upstream's builds are signed with
+/// another key). [upstreamRepo] stays the home of the community feed, the star
+/// prompt and the credits.
+const updateRepo = 'aaa2019360508/dsh-go-root';
+
+/// The project this build is a patch of (community.json, star prompt, credits).
+const upstreamRepo = 'ccch1mneyyy/dsh-go';
 
 /// `releases/latest` of the REST API: tag, notes, assets with sizes and
 /// SHA-256 digests. Unauthenticated: 60 requests per hour per IP.
@@ -36,12 +44,21 @@ Uri githubReleaseAsset(String tag, String name) =>
 
 /// The share host (services/share-worker). It serves the beta channel under
 /// `/beta/`; public files come from [updateDownloadOrigin].
+///
+/// Kept as upstream's host, but no fork build carries a channel token
+/// (`DSH_BETA_CHANNEL_TOKEN`), so [UpdateChannel.tryCreate] returns null and the
+/// beta channel stays off.
 const updateMirrorOrigin = 'https://go.dshtui.com';
 
 /// Our public copy of the release files (an R2 bucket): `/update.json`, the
 /// latest public manifest with absolute asset URLs, and
 /// `/download/<version>/<file>` for every file of every release.
-const updateDownloadOrigin = 'https://dl.dshtui.com';
+///
+/// Empty in this fork: the fork has no CDN, and `dl.dshtui.com` is upstream's
+/// copy — its `update.json` advertises upstream's APK, which this build must
+/// not offer (different signing key, no Root mode). Updates come from
+/// [updateRepo]'s releases through GitHub and the public accelerators.
+const updateDownloadOrigin = '';
 
 /// The beta channel: `<origin>/beta/update.json` and `<origin>/beta/<version>/<file>`,
 /// both behind `Authorization: Bearer <token>`. The token is compiled into beta

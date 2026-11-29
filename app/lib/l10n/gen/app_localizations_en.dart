@@ -1929,6 +1929,13 @@ class L10nEn extends L10n {
       'The outcome could not be confirmed. Verify it first; never automatically retry a dispatched command.';
 
   @override
+  String get androidShellRoot => 'Root';
+
+  @override
+  String get androidShellErrorRootUnavailable =>
+      'Root mode is off or not granted: turn it on under Settings › Capabilities › Root mode and test su once.';
+
+  @override
   String get androidBackgroundProtectionTitle => 'Enhanced background protection';
 
   @override

@@ -32,7 +32,7 @@ concurrency:
 
 env:
   FLUTTER_VERSION: 3.47.7
-  RELEASE_TAG: v1.4.0-root.1
+  RELEASE_TAG: v1.4.1-root.1
 
 jobs:
   apk:
@@ -108,29 +108,29 @@ jobs:
             --build-name "$name" --keep-daemon
           ls -la app/build/app/outputs/flutter-apk/
 
-      - name: Checksums and rename
+      # One source of truth for the in-app updater: the APK's release name,
+      # SHA256SUMS and update.json all come from tooling/release_assets.py, so
+      # `dsh-go-root-<version>-arm64.apk` here is the name the app looks for.
+      - name: Release assets (APK, SHA256SUMS, update.json)
         run: |
           set -euo pipefail
-          cd app/build/app/outputs/flutter-apk
-          cp app-arm64-release.apk "dsh-go-root-${{ steps.apk.outputs.name }}-arm64.apk"
-          sha256sum "dsh-go-root-${{ steps.apk.outputs.name }}-arm64.apk" > SHA256SUMS
-          cat SHA256SUMS
+          python3 tooling/release_assets.py --delta-from 0 \
+            --notes docs/root-mode-release.md --out dist
+          ls -la dist
 
       - name: Upload to the root-mode release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          dir=app/build/app/outputs/flutter-apk
-          apk="$dir/dsh-go-root-${{ steps.apk.outputs.name }}-arm64.apk"
-          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "$apk" "$dir/SHA256SUMS" \
-              --repo "$GITHUB_REPOSITORY" --clobber
+          tag="$RELEASE_TAG"
+          notes="--notes-file docs/root-mode-release.md"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/* --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$RELEASE_TAG" "$apk" "$dir/SHA256SUMS" \
+            gh release create "$tag" dist/* \
               --repo "$GITHUB_REPOSITORY" \
-              --title "DSH Go ${{ steps.apk.outputs.name }} · Root 模式" \
-              --notes-file docs/root-mode-release.md
+              --title "DSH Go ${{ steps.apk.outputs.name }} · Root 模式" $notes
           fi
 
       - name: Keep the APK even when the release step fails
@@ -140,5 +140,5 @@ jobs:
           name: dsh-go-root-apk
           path: |
             app/build/app/outputs/flutter-apk/app-arm64-release.apk
-            app/build/app/outputs/flutter-apk/SHA256SUMS
+            dist/*
           if-no-files-found: warn
