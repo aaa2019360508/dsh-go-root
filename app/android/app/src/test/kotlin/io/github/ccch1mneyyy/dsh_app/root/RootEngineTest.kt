@@ -88,6 +88,16 @@ class RootEngineTest {
         assertTrue(text.contains("while [ \$i -lt 40 ] && [ -d /proc/99 ]"))
     }
 
+    @Test fun stopOnlyTermsAGuestThatStillNamesTheRootfs() {
+        // The guest pid file outlives a crash and pids are reused: a uid-0 TERM to a stranger
+        // would be as bad as a uid-0 kill. PRoot's QUIT below is unconditional.
+        val text = RootEngine.stopScript(enginePid = 11, nodePid = 12, rootfs = File("/data/user/0/x/files/runtime/rootfs"))
+        val guard = text.indexOf("if grep -qaF '/data/user/0/x/files/runtime/rootfs' /proc/12/cmdline")
+        val term = text.indexOf("kill -TERM 12")
+        assertTrue(guard in 0 until term)
+        assertTrue(text.contains("kill -QUIT 11"))
+    }
+
     @Test fun stopWithoutPidsIsHarmless() {
         val text = RootEngine.stopScript(null, null)
         assertFalse(text.contains("kill -"))

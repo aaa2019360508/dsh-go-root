@@ -86,9 +86,9 @@ class RootControl private constructor(private val app: Context) {
      * itself), [nodePid] the one the launch command writes (`dsh web`). Both may be null when the
      * launch never got that far.
      */
-    fun stopRootEngine(enginePid: Int?, nodePid: Int?): Boolean {
+    fun stopRootEngine(enginePid: Int?, nodePid: Int?, rootfs: File? = null): Boolean {
         if (enginePid == null && nodePid == null) return true
-        val result = shell.runCommand(RootEngine.stopScript(enginePid, nodePid), timeoutMs = STOP_TIMEOUT_MS, maxBytes = 8192)
+        val result = shell.runCommand(RootEngine.stopScript(enginePid, nodePid, rootfs), timeoutMs = STOP_TIMEOUT_MS, maxBytes = 8192)
         val ok = result.exit == 0
         log("[dsh-app] root engine: stop ${listOfNotNull(enginePid, nodePid).joinToString("/")} → ${if (ok) "ok" else result.error ?: "exit ${result.exit}"}")
         return ok
@@ -175,8 +175,9 @@ class RootControl private constructor(private val app: Context) {
     }
 
     /**
-     * 完全权限档才允许打开。关掉时顺手把可能已经 root 所有的文件收回 App uid：
-     * 不清也不影响使用（umask 000 让文件本来就 666/777），但树干净了下次排查省事。
+     * 完全权限档才允许打开。关掉时**不**顺手 `chown -R`：大 rootfs 上那要跑几分钟，会把这次
+     * 通道调用卡住；而且 umask 000 已经让 root 写出的文件保持 666/777，属主是 root 也不影响
+     * 下次以 App uid 启动。收拾的事留给页面上那个「恢复文件属主」，由人决定什么时候跑。
      */
     fun setEngineRoot(enabled: Boolean): Map<String, Any?> {
         if (enabled && !policy.engineRootAllowed) {
@@ -187,7 +188,6 @@ class RootControl private constructor(private val app: Context) {
         policy.engineRoot = enabled
         log("[dsh-app] root engine: ${if (enabled) "开" else "关"}（下次启动生效）")
         publish()
-        if (!enabled && policy.engineRootUsed) restoreOwnership()
         return status()
     }
 

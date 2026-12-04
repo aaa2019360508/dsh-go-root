@@ -452,7 +452,7 @@ class DshProcess(
             listener.onLog("[dsh-app] root engine: no pid recorded; nothing to stop", "system")
             return
         }
-        if (!control.stopRootEngine(engine, node)) {
+        if (!control.stopRootEngine(engine, node, rootfs)) {
             listener.onLog("[dsh-app] root engine: su did not answer the stop command", "system")
             return
         }

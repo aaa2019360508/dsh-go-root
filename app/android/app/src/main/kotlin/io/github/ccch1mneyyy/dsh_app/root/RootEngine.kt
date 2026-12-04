@@ -94,8 +94,18 @@ object RootEngine {
      * its launch command writes), then PRoot gets SIGQUIT, which takes every remaining tracee with
      * it; SIGKILL is the floor. Always exits 0: a missing process is the goal, not an error.
      */
-    fun stopScript(enginePid: Int?, nodePid: Int?): String = buildString {
-        if (nodePid != null) append("kill -TERM ").append(nodePid).append(" 2>/dev/null\n")
+    fun stopScript(enginePid: Int?, nodePid: Int?, rootfs: File? = null): String = buildString {
+        if (nodePid != null) {
+            // The guest pid file outlives a crash, and a pid can be reused: TERM only a process
+            // whose command line still names this rootfs. QUIT to PRoot below is unconditional,
+            // so a missed guard costs the graceful exit, not the stop.
+            if (rootfs != null) {
+                append("if grep -qaF ").append(quote(rootfs.absolutePath)).append(" /proc/").append(nodePid)
+                append("/cmdline 2>/dev/null; then kill -TERM ").append(nodePid).append(" 2>/dev/null; fi\n")
+            } else {
+                append("kill -TERM ").append(nodePid).append(" 2>/dev/null\n")
+            }
+        }
         if (enginePid != null) {
             // Wait for DSH's graceful exit before SIGQUIT: a QUIT to PRoot kills tracees outright.
             append("i=0\n")
