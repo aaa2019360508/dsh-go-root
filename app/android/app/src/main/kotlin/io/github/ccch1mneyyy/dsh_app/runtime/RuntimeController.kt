@@ -614,6 +614,8 @@ class RuntimeController private constructor(private val app: Context) : DshProce
                 if (!safe && io.github.ccch1mneyyy.dsh_app.root.RootControl.enabled(app) && !rootMode) {
                     log("[dsh-app] root mode is on but the guest shims were not written; the engine runs without su", "system")
                 }
+                // Root mode's 完全权限 tier may run the whole engine as root; never in safe mode.
+                val engineRoot = !safe && io.github.ccch1mneyyy.dsh_app.root.RootControl.engineRoot(app)
                 val speechOverlay = !safe && SpeechGuest.writeFiles(installer.rootfs)
                 if (!safe && !speechOverlay) {
                     log("[dsh-app] voice input overlay not written; the voice model keeps DSH's defaults", "system")
@@ -684,14 +686,18 @@ class RuntimeController private constructor(private val app: Context) : DshProce
                 val direct = directEngine()
                 val tawc = tawcEngine()
                 p.start(env, if (storage) PhoneStorage.binds() else emptyList(), safe, phone, direct.requested, direct.failed, searchOverlay, authOverlay, speechOverlay,
-                    tawcEngine = tawc.saved == true, tawcFailed = tawc.failed) { actualDirect ->
+                    tawcEngine = tawc.saved == true, tawcFailed = tawc.failed, engineRootWanted = engineRoot) { actualDirect ->
                     // SafeMode.prepare writes its own briefing; leave the original home untouched.
                     if (!safe) GuestSetup.writeAgentsMd(
                         installer.rootfs, storage, phone && PhoneControl.switchedOn(app), pendingVisualReplies, actualDirect,
                         rootMode = rootMode,
+                        engineRoot = p.engineRoot,
                         nativeLocale = if (AppStrings.isEnglish(app)) "en" else "zh-CN",
                     )
                 }
+                // The page shows whether this launch really is uid 0, and why not when it is not.
+                io.github.ccch1mneyyy.dsh_app.root.RootControl.get(app)
+                    .recordEngineRoot(p.engineRoot, p.engineRootFallback)
                 if (phone) PhoneControl.get(app).launched(p.phoneMounted)
             } catch (e: Throwable) {
                 siwcStore?.close()

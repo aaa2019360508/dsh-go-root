@@ -124,6 +124,34 @@ class _RootModePageState extends ConsumerState<RootModePage> {
           ],
         ),
         SettingsSection(
+          title: l10n.rootModeEngineSection,
+          footer: Text(l10n.rootModeEngineHint),
+          children: [
+            SettingsSwitchTile(
+              icon: AppIcons.systemAccess,
+              spot: Spots.rootEngine,
+              title: l10n.rootModeEngineTitle,
+              subtitle: !status.engineRootAllowed
+                  ? l10n.rootModeEngineNeedsFull
+                  : (status.engineRoot ? l10n.rootModeEngineOn : l10n.rootModeEngineOff),
+              value: status.engineRoot,
+              onChanged: !status.engineRootAllowed || state.loading
+                  ? null
+                  : (value) => unawaited(controller.setEngineRoot(value)),
+            ),
+            if (status.engineRootLast case final last?)
+              InfoRow(label: l10n.rootModeEngineLast, value: _engineLast(l10n, status, last)),
+            if (status.engineRootUsed)
+              SettingsTile(
+                icon: AppIcons.fileAccess,
+                spot: Spots.rootEngineRepair,
+                title: l10n.rootModeEngineRepair,
+                subtitle: l10n.rootModeEngineRepairHint,
+                onTap: state.loading ? null : () => unawaited(controller.restoreOwnership()),
+              ),
+          ],
+        ),
+        SettingsSection(
           title: l10n.rootModePayment,
           footer: Text(l10n.rootModePaymentHint),
           children: [
@@ -255,6 +283,17 @@ class _RootModePageState extends ConsumerState<RootModePage> {
       ),
     );
     await ref.read(rootModeProvider.notifier).approve(request.id, allow ?? false);
+  }
+
+  /// 「上次启动」这一行：生效了就说 uid 0，没生效就把原因带上。
+  String _engineLast(L10n l10n, RootStatus status, bool root) {
+    if (root) return l10n.rootModeEngineLastRoot;
+    final reason = switch (status.engineRootFallback) {
+      'suMissing' => l10n.rootModeEngineFallbackSu,
+      'notGranted' => l10n.rootModeEngineFallbackNotGranted,
+      _ => null,
+    };
+    return reason == null ? l10n.rootModeEngineLastApp : '${l10n.rootModeEngineLastApp} · $reason';
   }
 
   String _managerText(RootStatus status) => switch (status.manager) {

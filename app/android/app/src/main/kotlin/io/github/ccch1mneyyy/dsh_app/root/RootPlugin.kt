@@ -63,6 +63,12 @@ class RootPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChannel.
                 val approval = call.argument<String>("approval")
                 result.success(control.setPolicy(scope, approval))
             }
+            "setEngineRoot" -> {
+                val enabled = call.argument<Any?>("enabled") == true
+                // May run `chown -R` when turning off, so it belongs on the worker.
+                worker.execute { reply(result) { control.setEngineRoot(enabled) } }
+            }
+            "restoreOwnership" -> worker.execute { reply(result) { control.restoreOwnership() } }
             "acknowledge" -> {
                 control.acknowledge()
                 result.success(control.status())

@@ -123,6 +123,29 @@ class RootModeController extends Notifier<RootModeState> {
     }
   }
 
+  /// 完全权限档的额外一步：整个引擎以 root 启动（下次启动生效）。
+  Future<void> setEngineRoot(bool enabled) async {
+    state = state.copyWith(loading: true, error: null);
+    try {
+      final status = await ref.read(rootChannelProvider).setEngineRoot(enabled);
+      state = state.copyWith(status: status, loading: false);
+    } catch (e) {
+      state = state.copyWith(loading: false, error: e.toString());
+    }
+  }
+
+  /// 把 rootfs 里 root 所有的文件收回 App uid；大目录上要跑一阵。
+  Future<void> restoreOwnership() async {
+    state = state.copyWith(loading: true, error: null);
+    try {
+      await ref.read(rootChannelProvider).restoreOwnership();
+      await _load();
+      state = state.copyWith(loading: false);
+    } catch (e) {
+      state = state.copyWith(loading: false, error: e.toString());
+    }
+  }
+
   Future<void> acknowledge() async {
     try {
       await ref.read(rootChannelProvider).acknowledge();

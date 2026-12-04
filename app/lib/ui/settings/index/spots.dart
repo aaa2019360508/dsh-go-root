@@ -814,6 +814,19 @@ abstract final class Spots {
     keywords: (l) => l.searchKwRootApproval,
     freq: Freq.medium,
   );
+  static final rootEngine = SettingSpot(
+    'root-engine',
+    page: SettingsPageId.rootMode,
+    title: (l) => l.rootModeEngineTitle,
+    keywords: (l) => l.searchKwRootEngine,
+    freq: Freq.medium,
+  );
+  static final rootEngineRepair = SettingSpot(
+    'root-engine-repair',
+    page: SettingsPageId.rootMode,
+    title: (l) => l.rootModeEngineRepair,
+    keywords: (l) => l.searchKwRootEngine,
+  );
   static final rootPayment = SettingSpot(
     'root-payment',
     page: SettingsPageId.rootMode,

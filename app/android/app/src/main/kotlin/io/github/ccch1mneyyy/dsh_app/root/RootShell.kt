@@ -82,6 +82,17 @@ class RootShell(private val log: (String) -> Unit = {}) {
     }
 
     /**
+     * One `su -c id`, nothing else: [probe] also asks the manager for its version, which is three
+     * more `su` calls and not worth it on a launch path. Only asked when the person turned the
+     * whole-engine root on, so the manager's dialog is expected here.
+     */
+    fun canRoot(timeoutMs: Long = 12_000): Boolean {
+        val su = suPath() ?: return false
+        val id = runCommand("id", timeoutMs = timeoutMs)
+        return Regex("""uid=(\d+)""").find(id.output)?.groupValues?.get(1) == "0"
+    }
+
+    /**
      * `su` in the manager's own bin directory, else the one on PATH. Resolved without [exec]:
      * `exec` needs this path, and going through the shell here would recurse.
      */

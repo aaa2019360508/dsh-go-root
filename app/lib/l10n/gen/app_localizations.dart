@@ -35445,7 +35445,7 @@ abstract class L10n {
   /// No description provided for @rootModeScopeHintFull.
   ///
   /// In zh, this message translates to:
-  /// **'完全权限：不再询问，模型执行任何 root 命令都直接生效。支付保护仍然拦着。'**
+  /// **'完全权限：不再询问，模型执行任何 root 命令都直接生效。支付保护仍然拦着。想让引擎本身也以 root 运行，见下面的「引擎 root」。'**
   String get rootModeScopeHintFull;
 
   /// No description provided for @rootModeApprovalMuted.
@@ -35453,6 +35453,90 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'完全权限下不再询问，这一项暂时不起作用'**
   String get rootModeApprovalMuted;
+
+  /// No description provided for @rootModeEngineSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'引擎 root（完全权限）'**
+  String get rootModeEngineSection;
+
+  /// No description provided for @rootModeEngineTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'让整个引擎以 root 运行'**
+  String get rootModeEngineTitle;
+
+  /// No description provided for @rootModeEngineOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'下次启动生效：引擎里每条命令都是 uid 0'**
+  String get rootModeEngineOn;
+
+  /// No description provided for @rootModeEngineOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'关：只有 sudo / su 包起来的命令走 root'**
+  String get rootModeEngineOff;
+
+  /// No description provided for @rootModeEngineHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一档把整个引擎交给手机的 su：pm、am、settings、uiautomator、setprop 在引擎里都能直接用，不用 sudo，也没有确认弹窗。代价是命令不再经过 App，支付保护从「逐条拦截」变成「容器里没有 /data」—— 支付数据在正常路径上仍然读不到，但 pm clear、am start 这类操作不再被拦。只在完全权限下可开。'**
+  String get rootModeEngineHint;
+
+  /// No description provided for @rootModeEngineLast.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次启动'**
+  String get rootModeEngineLast;
+
+  /// No description provided for @rootModeEngineLastRoot.
+  ///
+  /// In zh, this message translates to:
+  /// **'uid 0（已生效）'**
+  String get rootModeEngineLastRoot;
+
+  /// No description provided for @rootModeEngineLastApp.
+  ///
+  /// In zh, this message translates to:
+  /// **'App uid（未生效）'**
+  String get rootModeEngineLastApp;
+
+  /// No description provided for @rootModeEngineFallbackSu.
+  ///
+  /// In zh, this message translates to:
+  /// **'没找到 su'**
+  String get rootModeEngineFallbackSu;
+
+  /// No description provided for @rootModeEngineFallbackNotGranted.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理器没有授权'**
+  String get rootModeEngineFallbackNotGranted;
+
+  /// No description provided for @rootModeEngineNeedsFull.
+  ///
+  /// In zh, this message translates to:
+  /// **'先把访问范围调到完全权限'**
+  String get rootModeEngineNeedsFull;
+
+  /// No description provided for @rootModeEngineRepair.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复文件属主'**
+  String get rootModeEngineRepair;
+
+  /// No description provided for @rootModeEngineRepairHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'引擎以 root 跑过之后 rootfs 里会有 root 所有的文件；umask 000 让它们照样可读写，这个动作只是把树收整齐。'**
+  String get rootModeEngineRepairHint;
+
+  /// No description provided for @searchKwRootEngine.
+  ///
+  /// In zh, this message translates to:
+  /// **'引擎 root,整机 root,root 终端,pm,am,uiautomator,setprop,完全权限,uid 0'**
+  String get searchKwRootEngine;
 
   /// No description provided for @rootModePayment.
   ///

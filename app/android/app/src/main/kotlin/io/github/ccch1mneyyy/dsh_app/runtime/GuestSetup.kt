@@ -168,6 +168,7 @@ object GuestSetup {
         visualReplies: Boolean = true,
         directEngine: Boolean = false,
         rootMode: Boolean = false,
+        engineRoot: Boolean = false,
         nativeLocale: String = "zh-CN",
     ) {
         try {
@@ -211,8 +212,14 @@ object GuestSetup {
             } else "") + (if (phoneControl) {
                 if (english) PhoneGuest.AGENTS_SECTION_EN else PhoneGuest.AGENTS_SECTION
             } else "") + (if (rootMode) {
-                if (english) io.github.ccch1mneyyy.dsh_app.root.RootGuest.AGENTS_SECTION_EN
-                else io.github.ccch1mneyyy.dsh_app.root.RootGuest.AGENTS_SECTION
+                // 完全权限 + 引擎 root：同一套能力，但命令已经就是 root，说明要换一份。
+                val guest = io.github.ccch1mneyyy.dsh_app.root.RootGuest
+                when {
+                    engineRoot && english -> guest.AGENTS_ENGINE_SECTION_EN
+                    engineRoot -> guest.AGENTS_ENGINE_SECTION
+                    english -> guest.AGENTS_SECTION_EN
+                    else -> guest.AGENTS_SECTION
+                }
             } else "") + (if (english) DIAGNOSTICS_SECTION_EN else DIAGNOSTICS_SECTION).replace(
                 "{PATH}",
                 if (directEngine) "${rootfs.canonicalPath}/root/.dsh/dsh-app/diagnostics.md"

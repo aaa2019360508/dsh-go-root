@@ -74,6 +74,20 @@ class DshProcess(
     var tawc: Boolean = false
         private set
 
+    /**
+     * The whole engine runs as root (Root mode, 完全权限): `su -c` owns the process, so its host
+     * uid is 0. Fixed before it can be spawned; safe mode never sets it.
+     */
+    var engineRoot: Boolean = false
+        private set
+
+    /** Why [engineRoot] was asked for and not applied; null when it was not asked for. */
+    var engineRootFallback: String? = null
+        private set
+
+    /** The pid file [RootEngine] writes before `exec`; null until a root launch prepares it. */
+    private var enginePidFile: File? = null
+
     val launchDiagnostics = LaunchDiagnostics()
     val executionMode: String? get() = launchDiagnostics.currentMode(process?.isAlive == true)
 
@@ -84,7 +98,7 @@ class DshProcess(
      * [binds] are extra proot `-b host:guest` mounts, inserted before the guest command.
      * [safe] boots the rescue profile instead of `web` (see [SafeMode.profileArg]).
      */
-    fun start(guestEnv: Map<String, String>, binds: List<String> = emptyList(), safe: Boolean = false, phone: Boolean = false, directEngine: Boolean = false, directFailed: Boolean = false, searchOverlay: Boolean = false, authOverlay: Boolean = false, speechOverlay: Boolean = false, tawcEngine: Boolean = false, tawcFailed: Boolean = false, onLaunchMethod: ((Boolean) -> Unit)? = null) {
+    fun start(guestEnv: Map<String, String>, binds: List<String> = emptyList(), safe: Boolean = false, phone: Boolean = false, directEngine: Boolean = false, directFailed: Boolean = false, searchOverlay: Boolean = false, authOverlay: Boolean = false, speechOverlay: Boolean = false, tawcEngine: Boolean = false, tawcFailed: Boolean = false, engineRootWanted: Boolean = false, onLaunchMethod: ((Boolean) -> Unit)? = null) {
         check(process == null) { "already started" }
         // tawcroot wins over Direct when both are on; like Direct it needs PRoot's fake hard links gone.
         val tawcWanted = tawcEngine && !safe
@@ -207,12 +221,19 @@ class DshProcess(
             env.putAll(tawcPlan.environment)
         }
 
+        // Last, because Direct and tawcroot replace the command line and the environment.
+        // Logged as the un-wrapped command: the su script repeats the whole environment.
+        val displayArgv = builder.command().toList()
+        if (engineRootWanted && !safe) prepareEngineRoot(builder)
+
         readyReported = false
         if (directFallbackReason == DirectLaunch.INCOMPATIBLE) listener.onLog("[dsh-app] direct fallback: proot hard-link backing files need compatible launch; user preference and data retained", "system")
         if (directFallbackReason == DirectLaunch.FAILED) listener.onLog("[dsh-app] direct fallback: direct launch failed before with this runtime; turn Direct on again to retry", "system")
         if (directFallbackReason == TawcrootLaunch.FAILED) listener.onLog("[dsh-app] tawcroot fallback: tawcroot failed to start before with this runtime; turn tawcroot on again to retry", "system")
         listener.onLog("[dsh-app] launch method: ${if (tawc) "tawcroot" else if (direct) "direct-glibc" else "proot"}${if ((directEngine || tawcEngine) && safe) " (safe recovery)" else ""}", "system")
-        listener.onLog("[dsh-app] launching ${builder.command().joinToString(" ") { redact(it) }}", "system")
+        if (engineRoot) listener.onLog("[dsh-app] root engine: the whole engine runs as uid 0", "system")
+        if (engineRootFallback != null) listener.onLog("[dsh-app] root engine: $engineRootFallback; starting at the app uid", "system")
+        listener.onLog("[dsh-app] launching ${displayArgv.joinToString(" ") { redact(it) }}", "system")
         // stop() came in while this was being prepared: don't launch at all.
         if (stopping) {
             listener.onExit(this, 0, true)
@@ -241,7 +262,12 @@ class DshProcess(
             stopThread?.join()
             // An unexpected parent exit can leave tracees behind too. Keep the
             // controller's ownership until this UID sweep has finished.
-            if (stopThread == null) killStrays()
+            if (stopThread == null) {
+                killStrays()
+                // An unexpected exit leaves the same question for a root engine, which the app
+                // uid's sweep cannot answer: ask su for it too.
+                if (engineRoot) stopRootEngine()
+            }
             listener.onExit(this, code, expectedExit)
         }
         // The port deadline starts only after a token. A stuck loader/Node can emit nothing.
@@ -256,6 +282,44 @@ class DshProcess(
             }
         }
         if (stopping) stop()
+    }
+
+    /**
+     * Root mode's 完全权限 tier: hand the finished command to `su`, so the engine itself is uid 0
+     * and every command inside it (`pm`, `am`, `settings`, `uiautomator`) needs no bridge.
+     *
+     * `su` is asked once here, on the launch thread: this mode is only reachable after the person
+     * turned it on, so the manager's own dialog is expected at most once. A phone without root
+     * still starts — at the app uid, with [engineRootFallback] saying why.
+     */
+    private fun prepareEngineRoot(builder: ProcessBuilder) {
+        val control = io.github.ccch1mneyyy.dsh_app.root.RootControl.get(context)
+        val su = control.suPath()
+        if (su == null) {
+            engineRootFallback = io.github.ccch1mneyyy.dsh_app.root.RootEngine.SU_MISSING
+            return
+        }
+        val pidFile = io.github.ccch1mneyyy.dsh_app.root.RootEngine.pidFile(context)
+        // A previous root engine may still be running: this uid cannot kill it, su can.
+        val stale = io.github.ccch1mneyyy.dsh_app.root.RootEngine.readPid(pidFile)
+        if (stale != null && io.github.ccch1mneyyy.dsh_app.root.RootEngine.isOurEngine(stale, rootfs)) {
+            listener.onLog("[dsh-app] root engine: leftover root process $stale; stopping it first", "system")
+            control.killRootProcess(stale)
+        }
+        pidFile.delete()
+        if (!control.canRoot()) {
+            engineRootFallback = io.github.ccch1mneyyy.dsh_app.root.RootEngine.NOT_GRANTED
+            return
+        }
+        val script = io.github.ccch1mneyyy.dsh_app.root.RootEngine.script(
+            argv = builder.command(),
+            env = builder.environment().toMap(),
+            cwd = builder.directory() ?: context.filesDir,
+            pidFile = pidFile,
+        ) { key -> listener.onLog("[dsh-app] root engine: dropped $key (value has a newline)", "system") }
+        builder.command(io.github.ccch1mneyyy.dsh_app.root.RootEngine.command(su, script))
+        enginePidFile = pidFile
+        engineRoot = true
     }
 
     /**
@@ -340,6 +404,17 @@ class DshProcess(
         if (stopper != null) return
         val p = process ?: return
         stopper = thread(name = "dsh-stop", isDaemon = true) {
+            // A root engine cannot be signalled by this uid at all: the whole stop is one `su`.
+            if (engineRoot) {
+                try {
+                    stopRootEngine()
+                } finally {
+                    // su exits once its child is gone; a bounded wait keeps a stuck kill from
+                    // holding the stopper (and the next launch) forever.
+                    runCatching { p.waitFor(5, TimeUnit.SECONDS) }
+                }
+                return@thread
+            }
             try {
                 val node = if (p.isAlive) guestRecord() else null
                 val proot = if (direct || tawc) null else node?.let { child -> processSnapshot().records.firstOrNull { it.pid == child.parent && it.proot } }
@@ -358,6 +433,31 @@ class DshProcess(
                     p.waitFor()
                 }
             }
+        }
+    }
+
+    /**
+     * Stops the root engine: one `su -c` that TERMs DSH, QUITs PRoot and KILLs whatever is left.
+     * Both pids come from the launch itself, so no `/proc` scan of another uid is needed.
+     */
+    private fun stopRootEngine() {
+        val control = runCatching { io.github.ccch1mneyyy.dsh_app.root.RootControl.get(context) }.getOrNull() ?: return
+        val root = io.github.ccch1mneyyy.dsh_app.root.RootEngine
+        val node = root.readPid(File(rootfs, "tmp/dsh-web.pid"))
+        val engine = root.readPid(enginePidFile)
+        if (node == null && engine == null) {
+            // No pid was recorded, so the script failed before `exec` and nothing was started.
+            // Scanning /proc for "anything under this rootfs" is not worth it: it also matches
+            // shells that merely mention the path.
+            listener.onLog("[dsh-app] root engine: no pid recorded; nothing to stop", "system")
+            return
+        }
+        if (!control.stopRootEngine(engine, node)) {
+            listener.onLog("[dsh-app] root engine: su did not answer the stop command", "system")
+            return
+        }
+        if (engine != null && root.isOurEngine(engine, rootfs)) {
+            listener.onLog("[dsh-app] root engine: process $engine survived the kill", "system")
         }
     }
 

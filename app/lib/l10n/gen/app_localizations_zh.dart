@@ -19283,10 +19283,53 @@ class L10nZh extends L10n {
   String get rootModeScopeHintWrite => '读写模式下，删除目录、改系统设置、装模块这类危险命令会先弹窗问你。';
 
   @override
-  String get rootModeScopeHintFull => '完全权限：不再询问，模型执行任何 root 命令都直接生效。支付保护仍然拦着。';
+  String get rootModeScopeHintFull => '完全权限：不再询问，模型执行任何 root 命令都直接生效。支付保护仍然拦着。想让引擎本身也以 root 运行，见下面的「引擎 root」。';
 
   @override
   String get rootModeApprovalMuted => '完全权限下不再询问，这一项暂时不起作用';
+
+  @override
+  String get rootModeEngineSection => '引擎 root（完全权限）';
+
+  @override
+  String get rootModeEngineTitle => '让整个引擎以 root 运行';
+
+  @override
+  String get rootModeEngineOn => '下次启动生效：引擎里每条命令都是 uid 0';
+
+  @override
+  String get rootModeEngineOff => '关：只有 sudo / su 包起来的命令走 root';
+
+  @override
+  String get rootModeEngineHint =>
+      '这一档把整个引擎交给手机的 su：pm、am、settings、uiautomator、setprop 在引擎里都能直接用，不用 sudo，也没有确认弹窗。代价是命令不再经过 App，支付保护从「逐条拦截」变成「容器里没有 /data」—— 支付数据在正常路径上仍然读不到，但 pm clear、am start 这类操作不再被拦。只在完全权限下可开。';
+
+  @override
+  String get rootModeEngineLast => '上次启动';
+
+  @override
+  String get rootModeEngineLastRoot => 'uid 0（已生效）';
+
+  @override
+  String get rootModeEngineLastApp => 'App uid（未生效）';
+
+  @override
+  String get rootModeEngineFallbackSu => '没找到 su';
+
+  @override
+  String get rootModeEngineFallbackNotGranted => '管理器没有授权';
+
+  @override
+  String get rootModeEngineNeedsFull => '先把访问范围调到完全权限';
+
+  @override
+  String get rootModeEngineRepair => '恢复文件属主';
+
+  @override
+  String get rootModeEngineRepairHint => '引擎以 root 跑过之后 rootfs 里会有 root 所有的文件；umask 000 让它们照样可读写，这个动作只是把树收整齐。';
+
+  @override
+  String get searchKwRootEngine => '引擎 root,整机 root,root 终端,pm,am,uiautomator,setprop,完全权限,uid 0';
 
   @override
   String get rootModePayment => '支付保护';

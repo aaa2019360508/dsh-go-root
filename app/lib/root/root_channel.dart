@@ -21,6 +21,12 @@ class RootStatus {
     this.approval = RootApproval.danger,
     this.paymentGuard = 0,
     this.acknowledged = false,
+    this.engineRoot = false,
+    this.engineRootAllowed = false,
+    this.engineRootActive = false,
+    this.engineRootUsed = false,
+    this.engineRootLast,
+    this.engineRootFallback,
     this.listening = false,
     this.requests = 0,
     this.logs = const [],
@@ -57,6 +63,24 @@ class RootStatus {
   final int paymentGuard;
 
   final bool acknowledged;
+
+  /// 完全权限档的额外一步：让整个引擎以 root 运行，而不只是单条命令。
+  final bool engineRoot;
+
+  /// 这一档能不能打开：Root 模式开着，且范围是完全权限。
+  final bool engineRootAllowed;
+
+  /// 下次启动是否真的以 root 拉起引擎。
+  final bool engineRootActive;
+
+  /// 至少有一次启动是以 root 跑的：rootfs 里可能有 root 所有的文件。
+  final bool engineRootUsed;
+
+  /// 上一次启动是否真的以 root 跑；null 表示本次还没启动过引擎。
+  final bool? engineRootLast;
+
+  /// 上一次想以 root 跑但没成的原因：`suMissing` / `notGranted`。
+  final String? engineRootFallback;
 
   /// The bridge the guest talks to is listening.
   final bool listening;
@@ -98,6 +122,12 @@ class RootStatus {
       approval: RootApproval.parse(pick<String>('approval')),
       paymentGuard: pick<int>('paymentGuard') ?? 0,
       acknowledged: pick<bool>('acknowledged') ?? false,
+      engineRoot: pick<bool>('engineRoot') ?? false,
+      engineRootAllowed: pick<bool>('engineRootAllowed') ?? false,
+      engineRootActive: pick<bool>('engineRootActive') ?? false,
+      engineRootUsed: pick<bool>('engineRootUsed') ?? false,
+      engineRootLast: pick<bool>('engineRootLast'),
+      engineRootFallback: pick<String>('engineRootFallback'),
       listening: pick<bool>('listening') ?? false,
       requests: pick<int>('requests') ?? 0,
       logs: logs,
@@ -232,6 +262,15 @@ class RootChannel {
     });
     return status();
   }
+
+  /// 只在完全权限档可用：让整个引擎以 root 启动（下次启动生效）。
+  Future<RootStatus> setEngineRoot(bool enabled) async {
+    await _methods.invokeMethod<Map<Object?, Object?>>('setEngineRoot', {'enabled': enabled});
+    return status();
+  }
+
+  /// 把 rootfs 里 root 所有的文件收回 App uid；大目录上要跑一阵。
+  Future<void> restoreOwnership() => _methods.invokeMethod<void>('restoreOwnership');
 
   Future<void> acknowledge() => _methods.invokeMethod<void>('acknowledge');
 

@@ -20341,10 +20341,54 @@ class L10nEn extends L10n {
 
   @override
   String get rootModeScopeHintFull =>
-      'Full access: nothing asks any more — every root command runs at once. The payment guard still refuses.';
+      'Full access: nothing is asked, every root command takes effect at once. The payment guard still applies. To run the engine itself as root, see Engine root below.';
 
   @override
   String get rootModeApprovalMuted => 'Full access never asks, so this has no effect right now';
+
+  @override
+  String get rootModeEngineSection => 'Engine root (full access)';
+
+  @override
+  String get rootModeEngineTitle => 'Run the whole engine as root';
+
+  @override
+  String get rootModeEngineOn => 'Applies to the next start: every command in the engine is uid 0';
+
+  @override
+  String get rootModeEngineOff => 'Off: only commands wrapped in sudo / su go through root';
+
+  @override
+  String get rootModeEngineHint =>
+      'This tier hands the whole engine to the phone\'s su: pm, am, settings, uiautomator and setprop work directly inside it, with no sudo and no confirmation. The cost is that commands no longer pass through the app, so the payment guard changes from a per-command gate to structure — the container has no /data, so payment data stays unreachable through normal paths, but pm clear or am start on a payment app is no longer intercepted. Only available at full access.';
+
+  @override
+  String get rootModeEngineLast => 'Last start';
+
+  @override
+  String get rootModeEngineLastRoot => 'uid 0 (applied)';
+
+  @override
+  String get rootModeEngineLastApp => 'App uid (not applied)';
+
+  @override
+  String get rootModeEngineFallbackSu => 'su not found';
+
+  @override
+  String get rootModeEngineFallbackNotGranted => 'the manager did not grant it';
+
+  @override
+  String get rootModeEngineNeedsFull => 'Set the scope to full access first';
+
+  @override
+  String get rootModeEngineRepair => 'Restore file owners';
+
+  @override
+  String get rootModeEngineRepairHint =>
+      'A root run leaves root-owned files in the rootfs; umask 000 keeps them readable and writable, so this only tidies the tree.';
+
+  @override
+  String get searchKwRootEngine => 'engine root,root terminal,pm,am,uiautomator,setprop,full access,uid 0';
 
   @override
   String get rootModePayment => 'Payment guard';

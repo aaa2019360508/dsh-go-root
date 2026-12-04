@@ -43,6 +43,27 @@ class RootPolicy private constructor(private val prefs: SharedPreferences) {
         get() = prefs.getString(K_APPROVAL, APPROVAL_DANGER) ?: APPROVAL_DANGER
         set(value) = prefs.edit().putString(K_APPROVAL, value).apply()
 
+    /**
+     * 完全权限档的额外一步：让**引擎本身**以 root 运行，而不只是把单条命令交给 `su`。
+     *
+     * 只在 [SCOPE_FULL] 下有意义 —— 见 [engineRootAllowed]。默认关：把范围调到完全权限的人
+     * 想的是「不要弹确认」，不一定是「整个引擎拿 root」，这两件事要分开同意。
+     */
+    var engineRoot: Boolean
+        get() = prefs.getBoolean(K_ENGINE_ROOT, false)
+        set(value) = prefs.edit().putBoolean(K_ENGINE_ROOT, value).apply()
+
+    /** 至少有一次启动是以 root 跑的：rootfs 里可能已经有 root 所有的文件。 */
+    var engineRootUsed: Boolean
+        get() = prefs.getBoolean(K_ENGINE_ROOT_USED, false)
+        set(value) = prefs.edit().putBoolean(K_ENGINE_ROOT_USED, value).apply()
+
+    /** 这一档能不能打开：Root 模式开着，且访问范围是完全权限。 */
+    val engineRootAllowed: Boolean get() = engineRootAllowedFor(enabled, scope)
+
+    /** 下一次启动是否真的以 root 拉起引擎。 */
+    val engineRootActive: Boolean get() = engineRootAllowed && engineRoot
+
     /** The person already saw the warning once; the page does not open on it again. */
     var acknowledged: Boolean
         get() = prefs.getBoolean(K_ACK, false)
@@ -72,6 +93,8 @@ class RootPolicy private constructor(private val prefs: SharedPreferences) {
         private const val K_SCOPE = "scope"
         private const val K_APPROVAL = "approval"
         private const val K_ACK = "acknowledged"
+        private const val K_ENGINE_ROOT = "engineRoot"
+        private const val K_ENGINE_ROOT_USED = "engineRootUsed"
 
         private var instance: RootPolicy? = null
 
@@ -85,6 +108,10 @@ class RootPolicy private constructor(private val prefs: SharedPreferences) {
 
         fun execRefusalFor(scope: String, command: String): String? =
             if (normalizeScope(scope) == SCOPE_READ && !isReadOnly(command)) "read_only_scope" else null
+
+        /** 引擎 root 的门槛：Root 模式开着，且范围是完全权限。 */
+        fun engineRootAllowedFor(enabled: Boolean, scope: String?): Boolean =
+            enabled && normalizeScope(scope) == SCOPE_FULL
 
         /** 未知值一律退回读写档：宁可多问一句，也不要意外放开。 */
         fun normalizeScope(value: String?): String = when (value) {

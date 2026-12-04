@@ -34,6 +34,9 @@ class RootControl private constructor(private val app: Context) {
     @Volatile private var listener: Listener? = null
     @Volatile private var lastStatus: RootShell.Status? = null
     @Volatile private var rootfs: File? = null
+    /** 上一次引擎启动是否真的以 root 跑；null 表示本次 App 生命周期里还没启动过。 */
+    @Volatile private var lastEngineRoot: Boolean? = null
+    @Volatile private var lastEngineRootFallback: String? = null
     private val lines = ArrayList<String>()
 
     fun attach(listener: Listener) { this.listener = listener }
@@ -65,6 +68,37 @@ class RootControl private constructor(private val app: Context) {
         bridge.stop()
     }
 
+    /** 启动器在拉起引擎前后各调一次：真实生效与否，以及没生效的原因。 */
+    fun recordEngineRoot(active: Boolean, fallback: String?) {
+        lastEngineRoot = active
+        lastEngineRootFallback = fallback
+        if (active) policy.engineRootUsed = true
+        publish()
+    }
+
+    /** 给启动器用的一条 `su -c id`：只在引擎 root 打开时调用，可能会弹管理器自己的授权框。 */
+    fun canRoot(timeoutMs: Long = 12_000): Boolean = shell.canRoot(timeoutMs)
+
+    fun suPath(): String? = shell.suPath()
+
+    /**
+     * Stops a root engine. [enginePid] is the pid [RootEngine] recorded before `exec` (PRoot
+     * itself), [nodePid] the one the launch command writes (`dsh web`). Both may be null when the
+     * launch never got that far.
+     */
+    fun stopRootEngine(enginePid: Int?, nodePid: Int?): Boolean {
+        if (enginePid == null && nodePid == null) return true
+        val result = shell.runCommand(RootEngine.stopScript(enginePid, nodePid), timeoutMs = STOP_TIMEOUT_MS, maxBytes = 8192)
+        val ok = result.exit == 0
+        log("[dsh-app] root engine: stop ${listOfNotNull(enginePid, nodePid).joinToString("/")} → ${if (ok) "ok" else result.error ?: "exit ${result.exit}"}")
+        return ok
+    }
+
+    /** Kills one uid-0 process. The app uid cannot signal it, so this borrows `su` once. */
+    fun killRootProcess(pid: Int) {
+        shell.runCommand("kill -KILL $pid 2>/dev/null; exit 0", timeoutMs = STOP_TIMEOUT_MS, maxBytes = 4096)
+    }
+
     // ---- page / switch ----
 
     fun status(): Map<String, Any?> = buildMap {
@@ -75,6 +109,12 @@ class RootControl private constructor(private val app: Context) {
         put("approval", policy.approval)
         put("paymentGuard", PaymentGuard.size)
         put("acknowledged", policy.acknowledged)
+        put("engineRoot", policy.engineRoot)
+        put("engineRootAllowed", policy.engineRootAllowed)
+        put("engineRootActive", policy.engineRootActive)
+        put("engineRootUsed", policy.engineRootUsed)
+        lastEngineRoot?.let { put("engineRootLast", it) }
+        lastEngineRootFallback?.let { put("engineRootFallback", it) }
         put("listening", bridge.listening)
         put("requests", bridge.requests)
         lastStatus?.let { status ->
@@ -121,6 +161,45 @@ class RootControl private constructor(private val app: Context) {
         approval?.let { if (it in setOf(RootPolicy.APPROVAL_OFF, RootPolicy.APPROVAL_DANGER, RootPolicy.APPROVAL_ALWAYS)) policy.approval = it }
         publish()
         return status()
+    }
+
+    /**
+     * 完全权限档才允许打开。关掉时顺手把可能已经 root 所有的文件收回 App uid：
+     * 不清也不影响使用（umask 000 让文件本来就 666/777），但树干净了下次排查省事。
+     */
+    fun setEngineRoot(enabled: Boolean): Map<String, Any?> {
+        if (enabled && !policy.engineRootAllowed) {
+            log("[dsh-app] root engine: 需要先打开 Root 模式并把范围调到完全权限")
+            publish()
+            return status() + mapOf("ok" to false, "error" to RootEngine.SCOPE)
+        }
+        policy.engineRoot = enabled
+        log("[dsh-app] root engine: ${if (enabled) "开" else "关"}（下次启动生效）")
+        publish()
+        if (!enabled && policy.engineRootUsed) restoreOwnership()
+        return status()
+    }
+
+    /**
+     * `chown -R` 回 App uid。引擎以 root 跑过之后 rootfs 里会有 root 所有的文件；umask 000
+     * 让它们仍然可读写，所以这是收拾而不是修复。大 rootfs 上要跑一阵，调用方放在后台线程。
+     */
+    fun restoreOwnership(): Map<String, Any?> {
+        val target = rootfs ?: runCatching {
+            io.github.ccch1mneyyy.dsh_app.runtime.RuntimeController.get(app).rootfsForRootMode()
+        }.getOrNull() ?: return mapOf("ok" to false, "error" to "noRootfs")
+        val uid = android.os.Process.myUid()
+        log("[dsh-app] root engine: 把 ${target.name} 的文件属主收回 $uid")
+        val result = shell.runCommand(
+            "chown -R $uid:$uid " + RootEngine.quote(target.canonicalPath),
+            timeoutMs = OWNERSHIP_TIMEOUT_MS,
+            maxBytes = 8192,
+        )
+        val ok = result.exit == 0
+        if (ok) policy.engineRootUsed = false
+        log("[dsh-app] root engine: 属主收回${if (ok) "完成" else "失败（${result.output.ifBlank { result.error ?: "exit ${result.exit}" }}）"}")
+        publish()
+        return mapOf("ok" to ok, "exit" to result.exit, "output" to result.output.take(2000))
     }
 
     fun acknowledge() {
@@ -184,6 +263,8 @@ class RootControl private constructor(private val app: Context) {
 
     companion object {
         private const val CONFIRM_TIMEOUT_MS = 60_000L
+        private const val OWNERSHIP_TIMEOUT_MS = 600_000L
+        private const val STOP_TIMEOUT_MS = 25_000L
 
         @Volatile private var instance: RootControl? = null
 
@@ -193,5 +274,8 @@ class RootControl private constructor(private val app: Context) {
 
         /** True when the guest should be told root mode is on at this launch. */
         fun enabled(context: Context): Boolean = get(context).policy.enabled
+
+        /** True when the next launch must run the whole engine as root (see [RootEngine]). */
+        fun engineRoot(context: Context): Boolean = get(context).policy.engineRootActive
     }
 }
