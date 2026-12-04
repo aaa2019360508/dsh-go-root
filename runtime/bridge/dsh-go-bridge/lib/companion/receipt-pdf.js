@@ -7,7 +7,10 @@ const require = nodeModule.createRequire(import.meta.url);
 
 export function canReadReceiptPdf() {
   const [major, minor] = process.versions.node.split('.').map(Number);
-  if (!((major > 22 || (major === 22 && minor >= 13)) &&
+  // registerHooks landed in 22.15 on the 22.x LTS line (23.5 elsewhere), not 22.13:
+  // the typeof check below is what actually keeps 22.13/22.14 out, so the numbers
+  // have to agree with it or a later cleanup will drop the guard and crash.
+  if (!((major > 22 || (major === 22 && minor >= 15)) &&
       typeof nodeModule.registerHooks === 'function')) return false;
   try { return require('pdfjs-dist/package.json').version === '6.5.438'; }
   catch { return false; }

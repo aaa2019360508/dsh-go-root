@@ -297,6 +297,8 @@ void main() {
     });
 
     for (final replay in [false, true]) {
+      // Waits on real reconnects and an 80 ms grace window: under --concurrency=8
+      // the default 30 s budget measures the machine, not the code.
       test('Host ready reconciles approvals (redelivered: $replay)', () async {
         final sessionId = (snapshot['header'] as Map)['id'] as String;
         host.pendingWaterfalls.add({
@@ -329,7 +331,7 @@ void main() {
           await _until(() => events.whereType<HostRequestCancelledEvent>().isNotEmpty);
           expect(transcript.pendingApprovals, isEmpty);
         }
-      });
+      }, timeout: const Timeout(Duration(seconds: 60)));
     }
 
     test('reconnect resyncs, fills the gap from history and replays pending approvals', () async {

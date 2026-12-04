@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:flutter/foundation.dart';
 
 import '../runtime/local_paths.dart';
 import 'share_models.dart';
@@ -72,7 +73,7 @@ class GuestFs {
         final text = f.readAsStringSync();
         if (text.trimLeft().startsWith(managedAgentsMarker) || text.trim().isEmpty) continue;
         return text.length <= ProfileShare.maxAgentsMdChars ? text : null;
-      } catch (_) {}
+      } catch (error) { debugPrint('[dsh] AGENTS.md unreadable, skipping: $error'); }
     }
     return null;
   }
@@ -177,7 +178,7 @@ class GuestFs {
     if (flat.existsSync()) {
       try {
         return {'SKILL.md': flat.readAsStringSync()};
-      } catch (_) {}
+      } catch (error) { debugPrint('[dsh] skill file unreadable: $error'); }
     }
     return null;
   }

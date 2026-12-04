@@ -11,6 +11,7 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../diagnostics/save_failure.dart';
 import '../l10n/l10n.dart';
 import '../state/chat_state.dart';
 import '../state/connection_state.dart';
@@ -127,7 +128,7 @@ class BackgroundNetController extends Notifier<BackgroundNetReason?> {
         await prefs.setInt('$_shownKey${key.name}', value);
       }
       await prefs.setBool(_introKey, _introduced);
-    } catch (_) {}
+    } catch (error, stack) { reportSaveFailure('network intro flags', error, stack); }
   }
 
   void _follow(Stream<HostEvent>? events) {

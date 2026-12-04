@@ -104,7 +104,7 @@ class _Pair {
       onDone: () async {
         try {
           await socket.flush();
-        } catch (_) {}
+        } catch (_) { /* best effort: socket is being torn down anyway */ }
         destroy();
       },
       onError: (_) => destroy(),
@@ -119,7 +119,7 @@ class _Pair {
     unawaited(_down?.cancel());
     try {
       channel.destroy();
-    } catch (_) {}
+    } catch (_) { /* best effort: channel close races the socket */ }
     socket.destroy();
     onDone(this);
   }

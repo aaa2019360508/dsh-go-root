@@ -75,7 +75,9 @@ test('SOURCE_HTTP 201 out-of-window entries retain the 200-entry bound and canno
  assert.equal(report.coverage.entriesChecked,200);assert.equal(report.coverage.entryLimitReached,true);assert.deepEqual(report.matches,[]);
 });
 test('SOURCE_HTTP actual nonroot EACCES retains A metadata while B remains openable',async t=>{
- assert.notEqual(process.getuid(),0,'This integration case requires real nonroot IO; H01 tests the root drop path');
+ // chmod 0 is advisory for uid 0: skip rather than fail with an assertion that reads
+ // like a code defect. The root drop path is covered by H01.
+ if(process.getuid?.()===0){t.skip('requires a real non-root user to observe EACCES; H01 tests the root drop path');return;}
  const f=await findFixture(t);const a=await putDraft(f.root,'A.md');await putDraft(f.root,'B.txt');await chmod(a,0);
  t.after(()=>chmod(a,0o600).catch(()=>{}));
  const {snapshot}=await completeFind(f),report=completion(snapshot);assert.equal(snapshot.state,'partial');

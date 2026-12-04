@@ -57,7 +57,7 @@ class RestorePoint {
           final manifest = jsonDecode(File('${_profile.path}/node_modules/$name/package.json').readAsStringSync());
           final version = manifest is Map ? manifest['version'] : null;
           if (version is String && version.isNotEmpty) versions[name] = version;
-        } catch (_) {}
+        } catch (_) { /* optional: a dependency without a readable manifest simply has no version */ }
       }
       final patchFile = File('${_profile.path}/cordis.patch.yml');
       final patch = patchFile.existsSync() ? patchFile.readAsStringSync() : null;

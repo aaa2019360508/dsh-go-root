@@ -21,7 +21,9 @@ import 'package:flutter/widgets.dart'
         WidgetsBindingObserver;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart';
 
+import '../../diagnostics/save_failure.dart';
 import '../../l10n/l10n.dart';
 import '../../state/app_info.dart';
 import '../../state/connection_state.dart';
@@ -348,7 +350,7 @@ class NativeWantsAcks extends Notifier<Set<String>> {
       final prefs = await SharedPreferences.getInstance();
       final list = prefs.getStringList(prefsKey);
       if (list != null) state = {...list, ...state};
-    } catch (_) {}
+    } catch (error) { debugPrint('[dsh] native state not restored: $error'); }
   }
 
   static String keyOf(HostRef host, String package, Set<String> wants) =>
@@ -362,7 +364,7 @@ class NativeWantsAcks extends Notifier<Set<String>> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList(prefsKey, [...state]);
-    } catch (_) {}
+    } catch (error, stack) { reportSaveFailure('native state', error, stack); }
   }
 }
 

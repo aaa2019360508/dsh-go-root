@@ -31,7 +31,17 @@ Future<void> loadTestFonts() async {
   Future<void> face(String path, List<String> families) async {
     final file = File(path);
     if (!file.existsSync()) {
-      throw StateError('Test font missing: $path');
+      // A bare "Bad state" sent people hunting a code bug: the usual cause is a
+      // missing system package (or FLUTTER_ROOT pointing at another SDK).
+      throw StateError(
+        'Test font missing: $path\n'
+        'Widget and golden tests need real fonts. On Linux:\n'
+        '  sudo apt-get install -y fonts-noto-cjk\n'
+        'Elsewhere set DSH_TEST_FONT_DIR to a directory holding '
+        'NotoSansCJK-Light/Regular/Bold.ttc.\n'
+        'The Material icon font comes from FLUTTER_ROOT/bin/cache/artifacts/material_fonts '
+        '(currently $material); run `flutter precache --universal` if it is absent.',
+      );
     }
     final bytes = file.readAsBytesSync();
     for (final family in families) {

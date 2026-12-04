@@ -22,7 +22,9 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart';
 
+import '../diagnostics/save_failure.dart';
 import '../pets/overlay_channel.dart';
 import '../pets/pet_prefs.dart';
 import '../runtime/background_net.dart' show backgroundSettingsProvider;
@@ -441,7 +443,7 @@ class AccessVisitedController extends Notifier<Set<AccessItem>> {
       final names = prefs.getStringList(prefsKey) ?? const [];
       if (!ref.mounted) return;
       state = {...state, for (final n in names) ?AccessItem.values.asNameMap()[n]};
-    } catch (_) {}
+    } catch (error) { debugPrint('[dsh] access list not restored: $error'); }
   }
 
   Future<void> mark(AccessItem item) async {
@@ -450,7 +452,7 @@ class AccessVisitedController extends Notifier<Set<AccessItem>> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList(prefsKey, [for (final i in state) i.name]);
-    } catch (_) {}
+    } catch (error, stack) { reportSaveFailure('access list', error, stack); }
   }
 }
 
@@ -522,7 +524,7 @@ class AccessSetupController extends Notifier<AccessSetup> {
           }),
         );
       }
-    } catch (_) {}
+    } catch (error, stack) { reportSaveFailure('access onboarding', error, stack); }
   }
 
   /// 「开启所选」: the walk starts, and the voice answer is written for the
@@ -537,7 +539,7 @@ class AccessSetupController extends Notifier<AccessSetup> {
       final prefs = await SharedPreferences.getInstance();
       final os = ref.read(operatingSystemProvider);
       await prefs.setBool(onboardingWantsVoiceKey, features.contains(AccessFeature.voice) && accessVoiceDownloads(os));
-    } catch (_) {}
+    } catch (error, stack) { reportSaveFailure('voice download preference', error, stack); }
     if (phoneMode != null && features.contains(AccessFeature.phone)) {
       try {
         await ref.read(phoneProvider.notifier).chooseConfirmMode(phoneMode);

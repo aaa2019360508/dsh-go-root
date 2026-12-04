@@ -251,7 +251,7 @@ class LaunchImport {
       for (final f in created) {
         try {
           if (f.existsSync()) f.deleteSync();
-        } catch (_) {}
+        } catch (_) { /* best effort: a temp file we failed to delete */ }
       }
     }
   }
@@ -264,7 +264,7 @@ class LaunchImport {
       try {
         final f = File(path);
         if (f.existsSync()) await f.delete();
-      } catch (_) {}
+      } catch (_) { /* best effort: stale import left on disk */ }
     }
   }
 

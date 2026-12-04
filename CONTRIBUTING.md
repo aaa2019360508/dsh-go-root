@@ -55,6 +55,8 @@ PR 上的 Flutter 测试按目录打包运行（`app/tool/bundle_tests.py`）：
 (cd app && flutter pub get && flutter analyze && flutter test)
 ```
 
+Linux 上跑 `flutter test` 需要 `fonts-noto-cjk`（`app/test/support/test_fonts.dart` 读 `/usr/share/fonts/noto-cjk/NotoSansCJK-Light.ttc`）：`sudo apt-get install -y fonts-noto-cjk`。缺字体时整个测试文件加载失败，报 `Bad state: Test font missing`，不是某个用例的问题。
+
 **真机调界面（热重载）：** `tooling/dev-run.sh` 把 debug 包覆盖安装到手机上已有的 release 版，再挂上 Flutter，按 `r` 几秒内生效。它用 `adb install -r` 加 `flutter attach`，不用 `flutter run`，因为后者安装失败时会先卸载，清掉手机上的数据。debug 模式动画偏卡，只用来看布局、尺寸和颜色，判断流畅度要打 release 包。需要 `app/android/key.properties` 和手机上的包同一把 key。
 
 **Dart 通信包：**
@@ -63,6 +65,19 @@ PR 上的 Flutter 测试按目录打包运行（`app/tool/bundle_tests.py`）：
 (cd packages/dsh_client && dart pub get && dart analyze && dart test)
 (cd packages/dsh_remote && dart pub get && dart analyze && dart test)
 ```
+
+**引擎桥/补丁（Node ≥ 24）：**
+
+```bash
+eval "$(bash runtime/tests/prepare-prefix.sh)"          # 装好打过补丁的 DSH 与 pnpm 前缀
+node --test runtime/tests/*.test.mjs app/tool/engine_auth/*.test.mjs
+python3 -I runtime/tests/test_patch_dsh.py
+python3 -I runtime/tests/test_bridge_dependencies.py
+bash runtime/tests/run-guard-tests.sh "$DSH_PREFIX"
+bash runtime/tests/run-native-tests.sh "$DSH_PREFIX"
+```
+
+运行时测试要用 Node ≥ 24（`zstdCompressSync`、`module.registerHooks`），并且 `DSH_PREFIX` 必须指向打过补丁的引擎；没设前缀时依赖真实引擎的用例是失败而不是跳过。`prepare-prefix.sh` 复刻 CI 的 "Install a throwaway patched DSH" 与 "Export the runtime test paths" 两步，默认装到 `$TMPDIR/dsh-test-prefix`，重复执行复用已装内容。以 root 运行时，`chmod 000` / `RLIMIT_FSIZE` 相关的用例会显式 skip，看到 skipped 属于预期。
 
 **插件 SDK：**
 

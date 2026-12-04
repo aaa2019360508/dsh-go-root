@@ -11,7 +11,12 @@ const { withFileLock } = await import(pathToFileURL(join(resolve(process.env.DSH
   'node_modules/@deepseek-ai/dsh-atomic-write/lib/index.js')));
 const execute = promisify(execFile);
 const child = fileURLToPath(new URL('./fixtures/atomic-lock-file-limit.mjs', import.meta.url));
-const linux = { skip: process.platform !== 'linux' ? 'real RLIMIT_FSIZE/SIGXFSZ fixture requires Linux' : false };
+// root ignores RLIMIT_FSIZE, so the write this fixture needs to fail would succeed.
+const linux = {
+  skip: process.platform !== 'linux' ? 'real RLIMIT_FSIZE/SIGXFSZ fixture requires Linux'
+    : process.getuid?.() === 0 ? 'real RLIMIT_FSIZE/SIGXFSZ fixture requires a non-root user'
+      : false,
+};
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'atomic-lock-write-failure-'));

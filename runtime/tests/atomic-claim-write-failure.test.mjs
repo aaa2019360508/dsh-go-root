@@ -13,7 +13,13 @@ const { withFileLock } = await import(pathToFileURL(join(resolve(process.env.DSH
   'node_modules/@deepseek-ai/dsh-atomic-write/lib/index.js')));
 const execute = promisify(execFile);
 const worker = fileURLToPath(new URL('./fixtures/atomic-claim-worker.mjs', import.meta.url));
-const linux = { skip: process.platform !== 'linux' ? 'real RLIMIT_FSIZE/SIGXFSZ requires Linux' : false };
+// root ignores RLIMIT_FSIZE and file modes, so the failure these tests need never
+// happens: skip loudly instead of reporting a code defect that is not there.
+const linux = {
+  skip: process.platform !== 'linux' ? 'real RLIMIT_FSIZE/SIGXFSZ requires Linux'
+    : process.getuid?.() === 0 ? 'real RLIMIT_FSIZE/SIGXFSZ requires a non-root user'
+      : false,
+};
 
 async function fixture(t) {
   const directory = await mkdtemp(join(tmpdir(), 'atomic-claim-write-failure-'));

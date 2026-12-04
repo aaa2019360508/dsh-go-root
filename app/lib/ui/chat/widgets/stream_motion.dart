@@ -1,5 +1,7 @@
-// TODO: replace [StreamPress] / [StreamFadeIn] with the shared Pressable /
-// FadeSlideIn (`ui/common/`) and delete this file.
+// 这两个是聊天流的专用变体，没有并进 `ui/common/` 的 Pressable / FadeSlideIn：
+// StreamFadeIn 多一个 `enabled`（同一行内容更新时不重播动画）和 `rise`（流式追加
+// 时的短距离上浮），合并要先给共享组件加参数。收益是少一个文件，代价是所有用到
+// 它们的列表重排一遍并重出金图，暂不做。
 
 import 'package:flutter/widgets.dart';
 

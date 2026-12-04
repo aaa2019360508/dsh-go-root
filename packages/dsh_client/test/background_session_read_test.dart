@@ -370,6 +370,8 @@ void main() {
     expect(await c.rpc.call('test/independent'), {'alive': true});
   });
 
+  // Pushes a 64 MiB body through the real socket and decompressor: give it room
+  // instead of failing on the default budget when the machine is busy.
   test('decompressed body over budget fails and a later read recovers', () async {
     var calls = 0;
     final server = await host((request, body) async {
@@ -400,7 +402,7 @@ void main() {
       throwsA(isA<DshProtocolException>().having((e) => e.message, 'message', contains('67108864'))),
     );
     expect((await c.listSessions()).single.sessionId, 'recovered');
-  });
+  }, timeout: const Timeout(Duration(seconds: 60)));
 
   test('changing tracer retires in-flight worker before record fallback', () async {
     final waiting = Completer<void>();

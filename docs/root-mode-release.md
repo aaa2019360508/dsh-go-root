@@ -1,4 +1,16 @@
-## DSH Go · Root 模式 1.6.1
+## DSH Go · Root 模式 1.6.1-root.2
+
+### 这一版修的是审计问题
+
+代码审计（18 项）已全部处理，行为不变，只让工具链和错误出口更诚实：
+
+- **Node 版本声明对齐**：桥的 `engines.node` 从 `>=20` 改成 `>=22.19`（实际用到 `module.registerHooks` 与 `zstdCompress`），PDF 版本门槛从 22.13 改成 22.15，和 `typeof` 兜底一致。
+- **root 下不再假红**：`RLIMIT_FSIZE`、`chmod 000` 对 uid 0 不成立，相关 11 个用例改为显式 skip 并写明原因，普通用户下行为不变。
+- **文档补前提**：`AGENTS.md`、`CONTRIBUTING.md`、`docs/architecture.md` 写清 Node ≥ 24、`DSH_PREFIX`、Linux 需要 `fonts-noto-cjk`；新增 `runtime/tests/prepare-prefix.sh`，一条命令备好 CI 同款前缀。
+- **四个并行下超时的 Dart 用例**放宽到 60 s，并在注释里写明为什么依赖真实时间。
+- **19 处空 `catch` 按语义分开**：纯清理的标注 best effort；读取失败的记 warning；持久化失败的走 `FlutterError.reportError`，诊断面板里能看到。
+- **构建防错**：`tooling/build-apk.sh` 校验 `--build-name` 与 `app/pubspec.yaml` 一致，避免 APK 名和「关于」页对不上。
+- 另修 `dsh_web.dart` 的多余下划线，聊天流动画的 TODO 换成保留原因。
 
 跟上游 **v1.6.1** 同步（相对 v1.5.0 共 397 个提交），并补上最后一块：**完全权限档可以让整个引擎以 root 运行** —— 也就是 Operit 那种「AI 拿到一个真的 root 终端」。
 
@@ -40,12 +52,12 @@
 
 ### 检查更新
 
-只读本仓库 `aaa2019360508/dsh-go-root` 的 Release（加 GitHub 加速镜像），上游下载桶 `dl.dshtui.com` 不参与——它会把 Root 版换成官方版。每次发版同时产出 `update.json`、`SHA256SUMS` 和 APK，版本号形如 `1.6.1-root.1`。
+只读本仓库 `aaa2019360508/dsh-go-root` 的 Release（加 GitHub 加速镜像），上游下载桶 `dl.dshtui.com` 不参与——它会把 Root 版换成官方版。每次发版同时产出 `update.json`、`SHA256SUMS` 和 APK，版本号形如 `1.6.1-root.2`。
 
 ### 安装
 
 1. 手机已 root（KernelSU / Magisk / APatch），并在管理器里给 DSH Go 授权。
-2. 下载本页 `dsh-go-1.6.1-root.1-arm64.apk`（Android 8+，arm64）。debug 签名：装过官方版要先卸载官方版，数据不会自动迁移。
+2. 下载本页 `dsh-go-1.6.1-root.2-arm64.apk`（Android 8+，arm64）。debug 签名：装过官方版要先卸载官方版，数据不会自动迁移。
 3. 首次启动按原版流程装好本机运行环境（约 1 GB）。
 4. 设置 → 能力 → Root 模式 → 读提示 → 开启 → 「检测 root」→ 管理器弹窗选「允许（永久）」。
 5. App 终端里 `sudo id` 看到 `uid=0(root)` 即成功。

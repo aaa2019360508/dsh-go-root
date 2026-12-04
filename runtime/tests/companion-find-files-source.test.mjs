@@ -119,6 +119,7 @@ test('SOURCE_IO same-size same-mtime replacement refuses A while the original B 
  assert.equal((await f.fs.dshGoReadNote(listing.directory,oldB,65536)).text,'abc');
 });
 test('SOURCE_IO actual OS permission boundary: names/mtime visible but unreadable A never yields bytes',async t=>{
+ if(process.getuid?.()===0){t.skip('chmod 0 cannot deny uid 0; needs a non-root POSIX user');return;}
  const f=await notesFixture(t);await put(f,'A.md');await put(f,'B.txt');
  await chmod(f.root,0o755);await chmod(join(f.root,'notes'),0o755);await chmod(join(f.root,'notes','A.md'),0);
  t.after(()=>chmod(join(f.root,'notes','A.md'),0o600).catch(()=>{}));

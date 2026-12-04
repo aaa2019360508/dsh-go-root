@@ -113,6 +113,8 @@ void main() {
     expect(host.rpcMethods.where((m) => m.startsWith('harness.remote.transfer.')), isEmpty);
   });
 
+  // A 3 MiB mutation over the real transport: the default budget is tight when
+  // the suite runs in parallel, the "exactly once" assertion is the point.
   test('an initially large settings mutation transfers and commits once', () async {
     final client = await connect();
     final payload = 'x' * (3 * 1024 * 1024);
@@ -134,7 +136,7 @@ void main() {
     expect(calls, 1);
     expect(host.rpcMethods.where((m) => m == 'harness.remote.transfer.commit'), hasLength(1));
     expect(host.rpcMethods.where((m) => m == 'harness.remote.call'), isEmpty);
-  });
+  }, timeout: const Timeout(Duration(seconds: 60)));
   for (final endpoint in ['settings/update', 'settings/replace']) {
     test('an oversized $endpoint response is not dispatched twice', () async {
       final client = await connect();

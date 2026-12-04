@@ -157,6 +157,8 @@ void main() {
     expect(host.calls.where((call) => call.$1 == 'session/prompt'), isEmpty);
   });
 
+  // Two overlapping transfers and a fired deadline timer: the 5 s default is a
+  // parallel-run flake, the ordering is what this case is about.
   test('an expired open closes only its UUID while another open is pending', () async {
     final firstGate = newGate();
     final secondGate = newGate();
@@ -192,7 +194,7 @@ void main() {
     final prompts = host.calls.where((call) => call.$1 == 'session/prompt').toList();
     expect(prompts, hasLength(1));
     expect((prompts.single.$2['request']! as Map)['requestId'], 'second');
-  });
+  }, timeout: const Timeout(Duration(seconds: 60)));
 
   test('a timely large prompt still commits once and closes its transfer', () async {
     final result = await client.prompt('session-1', _largeText, requestId: 'timely');

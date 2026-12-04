@@ -28,13 +28,28 @@ docs/                        架构、发布、路线图、用户指南（鸿蒙
 (cd packages/dsh_client && dart pub get && dart analyze && dart test)
 (cd packages/dsh_remote && dart pub get && dart analyze && dart test)
 (cd sdk/plugin-kit && npm install && npm test)
-node --test runtime/tests/*.test.mjs                               # 引擎桥/补丁测试
+
+# 引擎桥/补丁测试：先备好打过补丁的前缀，命令与 CI 的 Unit tests 一致
+eval "$(bash runtime/tests/prepare-prefix.sh)"
+node --test runtime/tests/*.test.mjs app/tool/engine_auth/*.test.mjs
+python3 -I runtime/tests/test_patch_dsh.py
+python3 -I runtime/tests/test_bridge_dependencies.py
+bash runtime/tests/run-guard-tests.sh "$DSH_PREFIX"
+bash runtime/tests/run-native-tests.sh "$DSH_PREFIX"
+
 python3 app/tool/l10n_merge.py --check                             # 文案生成检查
 python3 app/tool/guide_sync.py --check                             # 用户指南同步检查
 tooling/build-apk.sh --build-name <x.y.z>                          # 构建 APK
 tooling/ohos/check-arkts.sh --sdk <OpenHarmony SDK> --hms-stubs    # 鸿蒙严格 ArkTS 编译
 bash tooling/ohos/run-gates.sh --config <inputs.json> --out <dir>  # 鸿蒙全量门禁（tooling/ohos/GATES.zh.md）
 ```
+
+两个容易踩的前提，缺了会得到一片假失败：
+
+- **Node ≥ 24**。运行时测试用到 `zstdCompressSync` 与 `module.registerHooks`，Node 22.13 上会大面积 `is not a function`。`prepare-prefix.sh` 会先检查版本。
+- **`DSH_PREFIX` 必须指向打过补丁的引擎**。没设时依赖真实引擎的用例直接失败（不是跳过）。`prepare-prefix.sh` 按 `runtime/build-runtime.sh` 里的版本装好 `dsh` 与 `pnpm` 两份前缀并打印 `export`，用 `eval "$(…)"` 收进当前 shell；重复执行会复用已装好的 `node_modules`。
+- **Linux 上跑 `flutter test` 需要 `fonts-noto-cjk`**（`app/test/support/test_fonts.dart` 读 `/usr/share/fonts/noto-cjk/NotoSansCJK-Light.ttc`）。缺字体是整个测试文件加载失败，不是单个用例失败：`sudo apt-get install -y fonts-noto-cjk`。
+- **root 下会跳过的用例**：`chmod 000` 与 `RLIMIT_FSIZE` 对 uid 0 不成立，相关用例显式 skip 并写明原因，看到 skipped 不是没跑。
 
 CI（`.github/workflows/ci.yml`）在 PR 上跑通用检查和改动涉及的部分，在 `main` 上跑全量，结果看 `CI OK`。它不碰真机和真实账号，绿了不等于手机上没问题。
 

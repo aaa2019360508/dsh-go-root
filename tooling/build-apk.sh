@@ -90,6 +90,11 @@ if [[ -z $name ]]; then
 fi
 [[ $name =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || die "not a version name: '$name'"
 
+# A release tag that disagrees with pubspec ships an APK whose "about" page and
+# update check disagree with the file name; catch it here instead of after upload.
+pubspec_name=$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' "$APP/pubspec.yaml")
+[[ $name == "$pubspec_name" ]] || die "--build-name $name != app/pubspec.yaml ($pubspec_name); bump the version there too"
+
 # Build number: the build minute unless given.
 if [[ -z $code ]]; then
   code=$(python3 "$ROOT/tooling/build_number.py")

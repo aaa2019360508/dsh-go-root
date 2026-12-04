@@ -22,6 +22,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../diagnostics/save_failure.dart';
 import '../../state/hosts_state.dart';
 import '../../state/sessions_state.dart';
 import '../../ui_config/ui_config_ignores.dart' show uiHostKey;
@@ -117,7 +118,7 @@ Future<(File, String)> downloadNativeMedia(
         await entry.delete(recursive: true);
       }
     }
-  } catch (_) {}
+  } catch (_) { /* best effort: pruning an old capture */ }
   final file = File('${directory.path}/clip');
   try {
     await file.writeAsBytes(media.bytes, flush: true);
@@ -571,7 +572,7 @@ class NativeCapabilityRuntime {
   static Future<void> _delete(File file) async {
     try {
       if (await file.parent.exists()) await file.parent.delete(recursive: true);
-    } catch (_) {}
+    } catch (_) { /* best effort: temp file already gone */ }
   }
 
   Future<void> dispose() async {
@@ -704,7 +705,7 @@ class NativeVoiceConsents extends Notifier<Map<String, bool>> {
             entry.substring(2): entry[0] == '1',
       };
       if (ref.mounted) state = {...loaded, ...state};
-    } catch (_) {}
+    } catch (error) { debugPrint('[dsh] native capabilities not restored: $error'); }
   }
 
   static String keyOf(HostRef host, String package) => '${uiHostKey(host)}|$package';
@@ -718,7 +719,7 @@ class NativeVoiceConsents extends Notifier<Map<String, bool>> {
       await prefs.setStringList(prefsKey, [
         for (final MapEntry(:key, :value) in state.entries) '${value ? 1 : 0}:$key',
       ]);
-    } catch (_) {}
+    } catch (error, stack) { reportSaveFailure('native capabilities', error, stack); }
   }
 }
 

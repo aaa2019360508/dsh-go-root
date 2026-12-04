@@ -48,7 +48,7 @@ final petOverlayBridgeProvider = Provider<void>((ref) {
     unawaited(() async {
       try {
         await push(next);
-      } catch (_) {}
+      } catch (_) { /* best effort: overlay push, retried on the next state change */ }
     }());
   }, fireImmediately: true);
 });
