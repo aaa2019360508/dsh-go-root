@@ -14,8 +14,10 @@ permissions:
   contents: read
 
 concurrency:
+  # A newer push supersedes an older run: a run that never gets a runner (the
+  # queue can stall) must not block every later one on the same ref.
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 env:
   FLUTTER_VERSION: 3.47.7
@@ -470,6 +472,11 @@ jobs:
       DSH_MAVEN_MIRRORS: 0 # The Aliyun mirrors are slow and unreliable from a US runner.
     steps:
       - *checkout
+      # The local runner sits on the same network as Aliyun, so it keeps the
+      # mirrors on; a US-hosted runner pays for them and turns them off.
+      - name: Use the Aliyun mirrors on the local runner
+        if: runner.name == 'dshgo-arch'
+        run: echo "DSH_MAVEN_MIRRORS=1" >> "$GITHUB_ENV"
       - &java
         # The local runner already has Temurin 17 through JAVA_HOME.
         if: runner.name != 'dshgo-arch'
