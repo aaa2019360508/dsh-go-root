@@ -26,7 +26,7 @@ env:
 jobs:
   changes:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -73,7 +73,7 @@ jobs:
   checks:
     name: Generated files, tooling, SDK, web
     needs: changes
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - &checkout
@@ -96,7 +96,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install -q Pillow==13.0.0 numpy==2.4.0
-          for dir in tooling runtime/tests app/tool; do
+          for dir in tooling tooling/phone_task_benchmark runtime/tests app/tool; do
             "$RUNNER_TEMP/venv/bin/python" -m unittest discover -s "$dir" -p 'test_*.py'
           done
       - name: OHOS gate runner contract
@@ -118,7 +118,7 @@ jobs:
     name: Flutter analyze
     needs: changes
     if: needs.changes.outputs.app == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     defaults:
       run:
@@ -127,6 +127,8 @@ jobs:
       - *checkout
       - *node
       - &flutter
+        # The local runner already has Flutter 3.47.7 on PATH and FLUTTER_ROOT set.
+        if: runner.name != 'dshgo-arch'
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -148,7 +150,7 @@ jobs:
     name: Flutter ${{ matrix.shard }}
     needs: changes
     if: needs.changes.outputs.app == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -177,8 +179,9 @@ jobs:
           path: ~/test-fonts
           key: test-fonts-${{ env.NOTO_CJK_VERSION }}-${{ env.NOTO_EMOJI_VERSION }}
       - &download-fonts
+        # The local runner already has these exact fonts.
         name: Download the fonts
-        if: steps.fonts.outputs.cache-hit != 'true'
+        if: steps.fonts.outputs.cache-hit != 'true' && runner.name != 'dshgo-arch'
         working-directory: ${{ runner.temp }}
         run: |
           sudo apt-get update -q
@@ -190,12 +193,14 @@ jobs:
           echo "72a635cb3d2f3524c51620cdde406b217204e8a6a06c6a096ff8ed4b5fd6e27b  $HOME/test-fonts/NotoColorEmoji.ttf" | sha256sum -c -
       - &save-fonts
         name: Save the fonts
-        if: steps.fonts.outputs.cache-hit != 'true'
+        if: steps.fonts.outputs.cache-hit != 'true' && runner.name != 'dshgo-arch'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/test-fonts
           key: ${{ steps.fonts.outputs.cache-primary-key }}
       - &install-fonts
+        # The local runner already installed them under /usr/share/fonts.
+        if: runner.name != 'dshgo-arch'
         name: Install the fonts
         run: |
           sudo install -Dm644 -t "$DSH_TEST_FONT_DIR" ~/test-fonts/NotoSansCJK-*.ttc
@@ -213,7 +218,8 @@ jobs:
           path: ~/test-shells
           key: test-shells-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.version }}
       - name: Download the shells
-        if: steps.shells.outputs.cache-hit != 'true'
+        # fish/zsh are installed on the local runner already.
+        if: steps.shells.outputs.cache-hit != 'true' && runner.name != 'dshgo-arch'
         run: |
           sudo apt-get update -q
           sudo apt-get install -y --no-install-recommends --download-only fish zsh
@@ -221,12 +227,13 @@ jobs:
           echo "$ImageVersion" > ~/test-shells/image
           find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp {} ~/test-shells/ \;
       - name: Save the shells
-        if: steps.shells.outputs.cache-hit != 'true'
+        if: steps.shells.outputs.cache-hit != 'true' && runner.name != 'dshgo-arch'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/test-shells
           key: ${{ steps.shells.outputs.cache-primary-key }}
       - name: Install the shells
+        if: runner.name != 'dshgo-arch'
         run: |
           debs=(~/test-shells/*.deb)
           [ ! -e "${debs[0]}" ] || sudo dpkg -i "${debs[@]}"
@@ -323,7 +330,7 @@ jobs:
     name: Runtime and bridge
     needs: changes
     if: needs.changes.outputs.runtime == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     env:
       UV_USE_IO_URING: 0
@@ -414,7 +421,7 @@ jobs:
     name: Companion memory offline replay
     needs: [changes, runtime]
     if: always() && needs.changes.outputs.memory == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     env:
       DSH_TEST_FONT_DIR: /usr/share/fonts/opentype/noto
@@ -457,13 +464,15 @@ jobs:
     name: Android JVM
     needs: changes
     if: needs.changes.outputs.app == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER_ANDROID || vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 25
     env:
       DSH_MAVEN_MIRRORS: 0 # The Aliyun mirrors are slow and unreliable from a US runner.
     steps:
       - *checkout
       - &java
+        # The local runner already has Temurin 17 through JAVA_HOME.
+        if: runner.name != 'dshgo-arch'
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
@@ -482,6 +491,33 @@ jobs:
       # minute, and the JVM tests read none of it.
       - working-directory: app/android
         run: gradle --stacktrace :app:testArm64DebugUnitTest -x :app:compileFlutterBuildArm64Debug
+      - name: Compare simulated phone wait policies
+        run: |
+          python3 tooling/phone_compare.py app/build/reports/phone-benchmark/core-baseline.tsv app/build/reports/phone-benchmark/core-runtime.tsv --format tsv --output app/build/reports/phone-benchmark/core-wait-comparison.tsv
+          python3 tooling/phone_compare.py app/build/reports/phone-benchmark/core-baseline-events.tsv app/build/reports/phone-benchmark/core-runtime-events.tsv --format tsv --output app/build/reports/phone-benchmark/core-wait-event-comparison.tsv
+      - name: Compare simulated phone request strategies
+        run: |
+          python3 tooling/phone_compare.py app/build/reports/phone-benchmark/core-runtime.tsv app/build/reports/phone-benchmark/plan-runtime.tsv --format tsv --output app/build/reports/phone-benchmark/plan-comparison.tsv
+          python3 tooling/phone_compare.py app/build/reports/phone-benchmark/core-runtime-events.tsv app/build/reports/phone-benchmark/plan-runtime-events.tsv --format tsv --output app/build/reports/phone-benchmark/plan-event-comparison.tsv
+          python3 tooling/phone_compare.py app/build/reports/phone-benchmark/plan-refusal-single.tsv app/build/reports/phone-benchmark/plan-refusal-run.tsv --format tsv --output app/build/reports/phone-benchmark/plan-refusal-comparison.tsv
+      - name: Collection public-result report
+        if: always()
+        run: |
+          if test -f app/build/reports/phone-benchmark/collect-until-attempt.json; then
+            cat app/build/reports/phone-benchmark/collect-until-attempt.json
+          else
+            printf 'Collection benchmark NOT_RUN: no report was produced.\n'
+          fi
+      - name: Simulated phone counters
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phone-device-benchmark
+          path: |
+            app/build/reports/phone-benchmark/*.tsv
+            app/build/reports/phone-benchmark/collect-until-attempt.json
+          if-no-files-found: ignore
+          retention-days: 7
 
   # Two minutes that need kotlinc and a JVM but nothing of Flutter or Gradle: on a runner of
   # its own they come off the Android job, the longest one left.
@@ -489,7 +525,7 @@ jobs:
     name: Android startup policy
     needs: changes
     if: needs.changes.outputs.startup_policy == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04  # needs kotlinc, which the local runner does not have
     timeout-minutes: 10
     steps:
       - *checkout
@@ -501,7 +537,7 @@ jobs:
     name: CI OK
     if: always()
     needs: [changes, checks, analyze, flutter, dart, runtime, memory-replay, android, startup-policy, ios-runtime]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:
       - if: >-
