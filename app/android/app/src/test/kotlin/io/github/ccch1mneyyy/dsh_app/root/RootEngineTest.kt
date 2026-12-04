@@ -116,6 +116,20 @@ class RootEngineTest {
         assertFalse(RootPolicy.engineRootAllowedFor(enabled = true, scope = "whatever"))
     }
 
+    @Test fun aLeftoverEngineIsCheckedInsideSuNotByThisUid() {
+        // The App uid cannot read /proc/<pid>/cmdline of a uid-0 process (SELinux): a Kotlin-side
+        // check would always answer "not ours" and leave the old engine holding the port.
+        val text = RootEngine.killIfEngineScript(4321, File("/data/user/0/io.github.ccch1mneyyy.dsh_app/files/runtime/rootfs"))
+        assertTrue(text.startsWith("if grep -qaF '/data/user/0/io.github.ccch1mneyyy.dsh_app/files/runtime/rootfs' /proc/4321/cmdline"))
+        // Only the pid whose command line still names the rootfs is killed: pids are reused.
+        assertTrue(text.contains("then kill -KILL 4321"))
+        assertTrue(text.endsWith("exit 0\n"))
+    }
+
+    @Test fun aliveIsAlsoAskedThroughSu() {
+        assertEquals("[ -d /proc/77 ] && echo alive\nexit 0\n", RootEngine.aliveScript(77))
+    }
+
     @Test fun readPidRejectsGarbageAndPidOne() {
         val file = File.createTempFile("engine", ".pid").apply { deleteOnExit() }
         for (text in listOf("", "abc", "0", "1", "-5")) {

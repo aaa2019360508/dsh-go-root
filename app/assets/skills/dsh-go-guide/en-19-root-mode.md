@@ -61,6 +61,23 @@ Not for your daily driver, or a phone that holds payment and banking data.
 
 Full access does not lift the payment guard; that layer does not depend on scope.
 
+## Engine root
+
+**Full** scope in the section above only means "stop asking"; the engine itself is still the app's uid, so `pm`, `am`, `settings` and `uiautomator` inside it still need `sudo`. To make the engine itself root — the "AI gets a root terminal" setup — turn on a second switch:
+
+Set **Scope** to **Full** → **Run the whole engine as root** → restart the engine. It is on only when **Last start** says `uid 0`.
+
+| | One command (default) | Engine root |
+| --- | --- | --- |
+| Engine uid | the app's | 0 |
+| `pm`, `am`, `settings`, `uiautomator`, `setprop` | need `sudo`, one gate each | work directly |
+| Confirmation | per the setting | none (commands bypass the app) |
+| Payment guard | per command and path | structural: no `/data` in the container |
+
+The cost: commands no longer pass through the app, so the per-command gate is not the defence here. What keeps payment data out is structure — the engine's root filesystem has no `/data`, so a payment app's data is unreachable through normal paths; but `pm clear`, `am start` and `settings put` are no longer intercepted.
+
+A root run leaves root-owned files in the rootfs (written 666/777, so the app can still read and write them). **Restore file owners** tidies the tree. Without `su` or without the manager's grant the engine still starts at the app uid, and **Last start** says why.
+
 ## Payment guard
 
 Refused at every scope:

@@ -94,10 +94,21 @@ class RootControl private constructor(private val app: Context) {
         return ok
     }
 
-    /** Kills one uid-0 process. The app uid cannot signal it, so this borrows `su` once. */
-    fun killRootProcess(pid: Int) {
-        shell.runCommand("kill -KILL $pid 2>/dev/null; exit 0", timeoutMs = STOP_TIMEOUT_MS, maxBytes = 4096)
+    /**
+     * Kills a leftover engine, but only if [pid] still names [rootfs]. Returns whether it did.
+     * The App uid cannot signal a uid-0 process, so this borrows `su` once.
+     */
+    fun killRootEngineIf(pid: Int, rootfs: File): Boolean {
+        val result = shell.runCommand(RootEngine.killIfEngineScript(pid, rootfs), timeoutMs = STOP_TIMEOUT_MS, maxBytes = 4096)
+        val killed = result.output.contains("killed")
+        log("[dsh-app] root engine: leftover $pid ${if (killed) "killed" else "is gone or not ours"}")
+        return killed
     }
+
+    /** Whether a uid-0 engine process is still alive; answered by `su`, not by this uid. */
+    fun rootEngineAlive(pid: Int): Boolean =
+        shell.runCommand(RootEngine.aliveScript(pid), timeoutMs = 8_000, maxBytes = 4096)
+            .output.contains("alive")
 
     // ---- page / switch ----
 

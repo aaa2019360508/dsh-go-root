@@ -302,9 +302,9 @@ class DshProcess(
         val pidFile = io.github.ccch1mneyyy.dsh_app.root.RootEngine.pidFile(context)
         // A previous root engine may still be running: this uid cannot kill it, su can.
         val stale = io.github.ccch1mneyyy.dsh_app.root.RootEngine.readPid(pidFile)
-        if (stale != null && io.github.ccch1mneyyy.dsh_app.root.RootEngine.isOurEngine(stale, rootfs)) {
-            listener.onLog("[dsh-app] root engine: leftover root process $stale; stopping it first", "system")
-            control.killRootProcess(stale)
+        if (stale != null) {
+            listener.onLog("[dsh-app] root engine: a pid file from an earlier launch ($stale); checking it first", "system")
+            control.killRootEngineIf(stale, rootfs)
         }
         pidFile.delete()
         if (!control.canRoot()) {
@@ -456,7 +456,7 @@ class DshProcess(
             listener.onLog("[dsh-app] root engine: su did not answer the stop command", "system")
             return
         }
-        if (engine != null && root.isOurEngine(engine, rootfs)) {
+        if (engine != null && control.rootEngineAlive(engine)) {
             listener.onLog("[dsh-app] root engine: process $engine survived the kill", "system")
         }
     }

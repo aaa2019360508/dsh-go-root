@@ -2,7 +2,7 @@
 
 > **本仓库是 Root 模式的社区分支，和上游的发版约定有几处不同**（以代码为准）：
 > 仓库是 `aaa2019360508/dsh-go-root`；没有公开下载桶，`update.json` 作为 Release 资产发布；
-> 版本号形如 `1.4.1-root.1`（同一上游版本可以有 `-root.2`）；资产名仍是 `dsh-go-<版本>-arm64.apk`；
+> 版本号形如 `1.6.1-root.1`（同一上游版本可以有 `-root.2`）；资产名仍是 `dsh-go-<版本>-arm64.apk`；
 > 签名沿用 debug key（见 `docs/root-mode-release.md`）。下面关于 `dl.dshtui.com` 与发布密钥的部分
 > 描述的是上游流程，本仓库未启用。
 

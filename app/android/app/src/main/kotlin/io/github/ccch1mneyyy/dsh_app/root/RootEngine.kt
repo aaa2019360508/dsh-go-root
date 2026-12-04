@@ -109,9 +109,20 @@ object RootEngine {
         append("exit 0\n")
     }
 
-    /** Whether a leftover pid still belongs to [rootfs]; a reused pid must not be killed. */
-    fun isOurEngine(pid: Int, rootfs: File): Boolean = runCatching {
-        val text = File("/proc/$pid/cmdline").readBytes().toString(Charsets.UTF_8)
-        text.contains(rootfs.absolutePath) || text.contains(rootfs.canonicalPath)
-    }.getOrDefault(false)
+    /**
+     * Kills a leftover engine from an earlier launch, but only when [pid] still names [rootfs]:
+     * pids are reused across reboots, and a uid-0 kill of a stranger would be unforgivable.
+     *
+     * The check runs **inside** `su` on purpose. The App uid cannot read `/proc/<pid>/cmdline` of a
+     * uid-0 process at all (SELinux), so doing it here in Kotlin would always answer "not ours"
+     * and leave the old engine holding the port.
+     */
+    fun killIfEngineScript(pid: Int, rootfs: File): String = buildString {
+        append("if grep -qaF ").append(quote(rootfs.absolutePath)).append(" /proc/").append(pid)
+        append("/cmdline 2>/dev/null; then kill -KILL ").append(pid).append(" 2>/dev/null; echo killed; fi\n")
+        append("exit 0\n")
+    }
+
+    /** Whether [pid] is still there; also answered by `su`, for the same reason. */
+    fun aliveScript(pid: Int): String = "[ -d /proc/$pid ] && echo alive\nexit 0\n"
 }

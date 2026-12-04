@@ -1365,6 +1365,8 @@ final _rows = <SettingSpot>[
   Spots.rootRefresh,
   Spots.rootScope,
   Spots.rootApproval,
+  Spots.rootEngine,
+  Spots.rootEngineRepair,
   Spots.rootPayment,
   Spots.rootClear,
   Spots.phoneA11yRestore,

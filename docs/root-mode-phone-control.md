@@ -1,6 +1,7 @@
 # Root 与手机操控：为什么 root 之前比 Shizuku 小，接下来怎么补
 
 > 这份文档解释 1.4.1-root.1 里改了什么、没改什么，以及把「主屏也交给 root」这件事的具体做法与代价。
+> 1.6.1 补了「引擎 root」一档，它改变了这件事的算法，见文末第六节。
 > 参考实现：[AAswordman/Operit](https://github.com/AAswordman/Operit)。
 
 ## 一、之前的实际结构
@@ -95,3 +96,26 @@ UI 工具也是按级并行的三个实现：
 4. 只读档下同一命令应回 `read_only_scope`；点名支付应用的命令应回 `payment_guard:<包名>`。
 5. 关掉无障碍服务 → 手机操控页点「授权并开启」→ 按钮应显示「通过 Root 授予」→ 授予后无障碍自动恢复。
 6. 卸载 Shizuku（或停掉 Sui）后重复 2–5，全部应仍然可用。
+
+## 六、1.6.1：引擎 root 之后
+
+1.6.1 起，完全权限档可以把**整个引擎**交给 `su`（引擎进程 uid 0，见 [`ROOT-MODE.md`](../ROOT-MODE.md) 的「引擎 root」一节）。
+这让「主屏交给 root」这件事分成两半，代价完全不同：
+
+**已经能用的那一半（引擎侧）**：引擎本身就是 root，Agent 在终端里可以直接跑
+
+```bash
+uiautomator dump /data/local/tmp/ui.xml && cat /data/local/tmp/ui.xml
+screencap -p /data/local/tmp/s.png
+input tap 540 1200
+```
+
+不需要 `sudo`、不需要无障碍、不需要 App 参与。也就是说「看一眼屏幕」「点一下」在**命令行语义**上今天就能做，
+只是它不是 `phone_screen` / `phone_tap` 这些工具，模型得自己拼命令、自己解析 XML。
+
+**还没做的那一半（工具侧）**：`phone_screen` / `phone_tap` / `phone_type` / `phone_scroll` 仍在 App 里，
+仍走无障碍。把它们的后端换成 root，仍然是第四节那张表的四行代价：`uiautomator dump` 的延迟、`input text`
+不能输中文、`SafetyGate` 要按 dump 属性重写。
+
+所以顺序变了：先看「模型自己拼命令」这条路在真机上够不够用（够用就不必改 App 的安全闸门），
+不够用再按第四节的顺序补工具后端。这条判断要真机，不是代码问题。

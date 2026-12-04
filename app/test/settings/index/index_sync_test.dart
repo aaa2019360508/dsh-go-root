@@ -283,8 +283,8 @@ void main() {
       tester,
       SettingsPageId.rootMode,
       () => _app(tester, const RootModePage(), _running()),
-      // Only once a command has run.
-      absent: {'root-clear'},
+      // Only once a command has run, and only after a root run left files behind.
+      absent: {'root-clear', 'root-engine-repair'},
     );
   });
 
